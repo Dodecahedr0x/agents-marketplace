@@ -1,0 +1,39 @@
+# Manual / scheduled run: devnet + TEE integration against real keypairs (repository secrets).
+# Default PR CI does not run this — add secrets in repo settings:
+#   MARKETPLACE_PROVIDER_KEYPAIR, MARKETPLACE_BIDDER_KEYPAIR (JSON keypair file contents or paths are not used here;
+#   use a single-line base64 or raw JSON string in secrets, then decode in the job if you wire this up).
+#
+# For now this runs only the fast CLI test suite (no --ignored). To run ignored TEE tests locally:
+#   TEE_INTEGRATION=1 MARKETPLACE_PROVIDER_KEYPAIR=... MARKETPLACE_BIDDER_KEYPAIR=... \
+#   cargo test --manifest-path cli/Cargo.toml -- --ignored --nocapture
+name: CLI TEE integration (optional)
+
+on:
+  workflow_dispatch:
+
+jobs:
+  cli-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "pnpm"
+          cache-dependency-path: pnpm-lock.yaml
+
+      - name: Install Node dependencies (Vitest TEE smoke)
+        run: pnpm install --frozen-lockfile
+
+      - name: Cargo test CLI (fast, no devnet keys)
+        run: cargo test --manifest-path cli/Cargo.toml
+
+      - name: Vitest TEE file (no TEE_INTEGRATION unless you export it)
+        run: pnpm exec vitest run tests/tee

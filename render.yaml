@@ -1,0 +1,20 @@
+# Render Blueprint — deploy the Next.js web app (pnpm monorepo).
+# One-click setup: https://dashboard.render.com/blueprint/new?repo=<your-repo-https-url>
+services:
+  - type: web
+    name: agents-marketplace
+    runtime: node
+    plan: free
+    region: oregon
+    buildCommand: pnpm install --frozen-lockfile && pnpm --filter agents-marketplace-app run build
+    startCommand: pnpm --filter agents-marketplace-app start
+    buildFilter:
+      paths:
+        - app/**
+        - pnpm-workspace.yaml
+        - pnpm-lock.yaml
+        - package.json
+        - render.yaml
+    envVars:
+      - key: NODE_ENV
+        value: production

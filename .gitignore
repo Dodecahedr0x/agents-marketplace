@@ -1,0 +1,19 @@
+target/
+# Yarn PnP (this repo uses pnpm; committed .pnp.* breaks pnpm + Rollup)
+.pnp.cjs
+.pnp.loader.mjs
+.yarn/
+node_modules/
+dist/
+.anchor/
+.DS_Store
+*.so
+*.dylib
+test-ledger/
+.env
+*.db
+*.sqlite
+**/app.config.timestamp_*.js
+**/.vinxi/
+**/.output/
+**/.next/
