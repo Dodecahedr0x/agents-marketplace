@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ConnectWalletButton } from "~/components/ConnectWalletButton";
+import { WalletBar } from "~/components/WalletBar";
 
 export function Navbar() {
   return (
@@ -39,7 +39,7 @@ export function Navbar() {
             </div>
           </div>
           <div className="relative z-[100] flex shrink-0 pl-2">
-            <ConnectWalletButton />
+            <WalletBar />
           </div>
         </div>
       </div>

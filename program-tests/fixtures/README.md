@@ -4,7 +4,7 @@ Rust integration tests load BPF programs from this directory. Artifacts are **no
 
 ## SPL Token (`spl_token_program.so`)
 
-`create_listing` (and any flow that `init`s an associated token account) CPIs into **Associated Token 7.x**, which calls newer token interfaces. LiteSVM’s bundled SPL Token is too old; load the live program:
+`create_listing` and other flows may CPI into **Associated Token 7.x**, which calls newer token interfaces. LiteSVM’s bundled SPL Token is too old; load the live program:
 
 ```bash
 cd program-tests
@@ -14,7 +14,7 @@ solana program dump TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA fixtures/spl_tok
 
 ## SPL Associated Token Account (`spl_associated_token_account.so`)
 
-Anchor 0.32 + `spl-associated-token-account` 7.x expects behavior (e.g. immutable owner) that LiteSVM’s bundled ATA does not provide. Dump the live program:
+Anchor 0.32 + `spl-associated-token-account` 7.x expects behavior that LiteSVM’s bundled ATA does not provide. Dump the live program:
 
 ```bash
 solana program dump ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL fixtures/spl_associated_token_account.so --url https://api.mainnet-beta.solana.com
@@ -22,9 +22,9 @@ solana program dump ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL fixtures/spl_as
 
 ## Permission Program (`permission_program.so`)
 
-`init_bid` and `create_auction_permission` CPI into the MagicBlock **Permission Program**. LiteSVM needs the real executable.
+`init_bid` and **`create_listing`** CPI into the MagicBlock **Permission Program** (listing permission at create time, bid permission at `init_bid`). LiteSVM needs the real executable.
 
-Generate from **devnet** (program id matches `ephemeral-rollups-sdk` 0.8 `PERMISSION_PROGRAM_ID`):
+Generate from **devnet** (program id matches `ephemeral-rollups-sdk`):
 
 ```bash
 cd program-tests

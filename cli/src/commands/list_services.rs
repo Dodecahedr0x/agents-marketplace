@@ -51,8 +51,9 @@ struct ListingRow {
     provider: String,
     bid_count: u16,
     auction_start: i64,
+    auction_duration: i64,
     auction_end: i64,
-    winner: Option<String>,
+    winning_bidder: Option<String>,
     winning_bid: Option<String>,
     winning_price_micro: u64,
 }
@@ -126,14 +127,23 @@ pub async fn execute(args: ListServicesArgs) -> anyhow::Result<()> {
     if let Some(s) = args.sort {
         match s {
             ListSort::ListingId => raw.sort_by_key(|(l, _)| l.listing_id),
-            ListSort::AuctionEnd => raw.sort_by_key(|(l, _)| l.auction_end),
-            ListSort::AuctionEndDesc => raw.sort_by_key(|(l, _)| std::cmp::Reverse(l.auction_end)),
+            ListSort::AuctionEnd => {
+                raw.sort_by_key(|(l, _)| utils::listing_auction_end(l));
+            }
+            ListSort::AuctionEndDesc => raw.sort_by_key(|(l, _)| {
+                std::cmp::Reverse(utils::listing_auction_end(l))
+            }),
         }
     }
 
-    let rows: Vec<ListingRow> = raw
-        .into_iter()
-        .map(|(listing, status_s)| ListingRow {
+    let mut rows: Vec<ListingRow> = Vec::new();
+    for (listing, status_s) in raw {
+        let auction_end = utils::listing_auction_end(&listing);
+        let winning_bidder = listing
+            .winning_bid
+            .and_then(|wb| utils::fetch_winning_bidder(&client, &wb).ok())
+            .map(|p| p.to_string());
+        rows.push(ListingRow {
             listing_id: listing.listing_id,
             title: listing.title.clone(),
             description: listing.description.clone(),
@@ -143,12 +153,13 @@ pub async fn execute(args: ListServicesArgs) -> anyhow::Result<()> {
             provider: listing.provider.to_string(),
             bid_count: listing.bid_count,
             auction_start: listing.auction_start,
-            auction_end: listing.auction_end,
-            winner: listing.winner.map(|w| w.to_string()),
+            auction_duration: listing.auction_duration,
+            auction_end,
+            winning_bidder,
             winning_bid: listing.winning_bid.map(|w| w.to_string()),
             winning_price_micro: listing.winning_price,
-        })
-        .collect();
+        });
+    }
 
     if args.json {
         println!("{}", serde_json::to_string_pretty(&rows)?);

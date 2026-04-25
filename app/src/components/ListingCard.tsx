@@ -3,9 +3,6 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 
-/** Matches demo placeholder `auctionEnd` values (see app/page.tsx). */
-const DEMO_AUCTION_END_MIN = 2_000_000_000;
-
 interface ListingCardProps {
   listingId: number;
   title: string;
@@ -53,11 +50,10 @@ export function ListingCard({
   }, []);
 
   const showLive =
+    nowSec != null &&
     status === "AuctionOpen" &&
     auctionEnd != null &&
-    (nowSec === null
-      ? auctionEnd >= DEMO_AUCTION_END_MIN
-      : nowSec < auctionEnd);
+    nowSec < auctionEnd;
 
   return (
     <Link href={`/listing/${listingId}`} className="card group block">

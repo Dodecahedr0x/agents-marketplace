@@ -3,7 +3,7 @@
 use solana_address::Address;
 
 fn program_id() -> Address {
-    "59t7J7LuWxUd1unwkFvGZ7A13bxeFoGKLdpZJujXJARK"
+    "mktbAjZFEYv74JWNkrtetfDWRSCftriTxstGUPHfvD3"
         .parse()
         .unwrap()
 }

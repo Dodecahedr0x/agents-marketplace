@@ -218,8 +218,8 @@ mod command_parsing {
     }
 
     #[test]
-    fn resolve_auction_requires_listing_id_and_bidders() {
-        let output = run_cli(&["resolve-auction"]);
+    fn resolve_listing_requires_listing_id() {
+        let output = run_cli(&["resolve-listing"]);
         assert!(!output.status.success());
         let stderr = String::from_utf8_lossy(&output.stderr);
         assert!(

@@ -4,9 +4,18 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use marketplace::state::ServiceListing;
 use serde::Serialize;
+use solana_client::rpc_client::RpcClient;
 use solana_sdk::pubkey::Pubkey;
 
 use crate::suggested_action::{action_audience, ActionAudience, suggested_action};
+use crate::utils;
+
+/// Resolve `SealedBid.bidder` for `listing.winning_bid` when the account is on RPC.
+pub fn winning_bidder_for(rpc: &RpcClient, listing: &ServiceListing) -> Option<Pubkey> {
+    listing
+        .winning_bid
+        .and_then(|wb| utils::fetch_winning_bidder(rpc, &wb).ok())
+}
 
 #[derive(Clone, Copy, Debug, clap::ValueEnum, Serialize)]
 #[clap(rename_all = "kebab-case")]
@@ -48,16 +57,18 @@ pub fn should_emit(role: Option<WatchRoleFilter>, audience: ActionAudience) -> b
     }
 }
 
-/// Emit a watch line with role filtering.
+/// Emit a watch line with role filtering. Pass `SealedBid.bidder` for
+/// `listing.winning_bid` when available (e.g. from [`crate::utils::fetch_winning_bidder`]).
 pub fn maybe_emit_line(
     role: Option<WatchRoleFilter>,
     listing: &ServiceListing,
     now: i64,
     self_key: Option<Pubkey>,
+    winning_bidder: Option<Pubkey>,
     kind: &str,
     extra: serde_json::Value,
 ) {
-    let a = suggested_action(listing, now, self_key.as_ref());
+    let a = suggested_action(listing, now, self_key.as_ref(), winning_bidder);
     let aud = action_audience(listing, a);
     if !should_emit(role, aud) {
         return;

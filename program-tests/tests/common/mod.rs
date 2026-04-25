@@ -18,7 +18,7 @@ use std::env;
 use std::path::PathBuf;
 
 pub fn program_id() -> Pubkey {
-    "59t7J7LuWxUd1unwkFvGZ7A13bxeFoGKLdpZJujXJARK"
+    "mktbAjZFEYv74JWNkrtetfDWRSCftriTxstGUPHfvD3"
         .parse()
         .unwrap()
 }

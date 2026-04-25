@@ -17,7 +17,9 @@ use tokio::time::{Duration, MissedTickBehavior};
 use crate::suggested_action::{self, action_audience, RESOLVE_DUE};
 use crate::utils;
 
-use crate::watch_common::{json_line, maybe_emit_line, now_ts, should_emit, WatchRoleFilter};
+use crate::watch_common::{
+    json_line, maybe_emit_line, now_ts, should_emit, winning_bidder_for, WatchRoleFilter,
+};
 
 #[derive(Args)]
 pub struct WatchProviderArgs {
@@ -68,11 +70,13 @@ pub async fn execute(args: WatchProviderArgs) -> anyhow::Result<()> {
                 continue;
             }
             cache.lock().await.insert(listing.listing_id, listing.clone());
+            let wb = winning_bidder_for(&rpc0, &listing);
             maybe_emit_line(
                 role,
                 &listing,
                 now,
                 Some(self_key),
+                wb,
                 "listing_snapshot",
                 serde_json::json!({"source":"initial","scope":"watch-provider"}),
             );
@@ -124,38 +128,42 @@ pub async fn execute(args: WatchProviderArgs) -> anyhow::Result<()> {
                             lat.insert(listing.listing_id, false);
                         }
                         if p.status != listing.status
-                            || p.winner != listing.winner
                             || p.winning_price != listing.winning_price
                             || p.winning_bid != listing.winning_bid
                             || p.bid_count != listing.bid_count
                         {
+                            let wb = winning_bidder_for(&rpc, &listing);
                             maybe_emit_line(
                                 role,
                                 &listing,
                                 now,
                                 Some(self_key),
+                                wb,
                                 "listing_transition",
                                 serde_json::json!({
                                     "from_status": format!("{:?}", p.status),
                                     "to_status": format!("{:?}", listing.status),
-                                    "winner": listing.winner.map(|w| w.to_string()),
+                                    "winning_bidder": wb.map(|w| w.to_string()),
                                     "winning_bid": listing.winning_bid.map(|w| w.to_string()),
                                     "scope": "watch-provider",
                                 }),
                             );
                         }
                     } else {
+                        let wb = winning_bidder_for(&rpc, &listing);
                         maybe_emit_line(
                             role,
                             &listing,
                             now,
                             Some(self_key),
+                            wb,
                             "listing_snapshot",
                             serde_json::json!({"scope":"watch-provider","reason":"new_listing"}),
                         );
                     }
 
-                    let a = suggested_action::suggested_action(&listing, now, Some(&self_key));
+                    let wb = winning_bidder_for(&rpc, &listing);
+                    let a = suggested_action::suggested_action(&listing, now, Some(&self_key), wb);
                     if a == RESOLVE_DUE {
                         let mut lat = resolve_latched.lock().await;
                         let latched = lat.entry(listing.listing_id).or_insert(false);
@@ -163,10 +171,11 @@ pub async fn execute(args: WatchProviderArgs) -> anyhow::Result<()> {
                             *latched = true;
                             let aud = action_audience(&listing, a);
                             if should_emit(role, aud) {
+                                let auction_end = utils::listing_auction_end(&listing);
                                 let v = serde_json::json!({
                                     "kind": "resolve_due",
                                     "listing_id": listing.listing_id,
-                                    "auction_end": listing.auction_end,
+                                    "auction_end": auction_end,
                                     "now": now,
                                     "suggested_action": a,
                                     "suggested_for": "all",

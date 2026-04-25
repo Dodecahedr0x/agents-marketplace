@@ -15,6 +15,9 @@ pub struct LeaveFeedbackArgs {
     /// Score (1-5)
     #[arg(long)]
     pub score: u8,
+    /// SealedBid pubkey (defaults to `listing.winning_bid`)
+    #[arg(long)]
+    pub bid: Option<String>,
 }
 
 pub async fn execute(args: LeaveFeedbackArgs) -> anyhow::Result<()> {
@@ -33,13 +36,20 @@ pub async fn execute(args: LeaveFeedbackArgs) -> anyhow::Result<()> {
     let listing: marketplace::state::ServiceListing =
         anchor_lang::AccountDeserialize::try_deserialize(&mut &listing_data[..])?;
 
+    let bid_pk: Pubkey = match (&args.bid, listing.winning_bid) {
+        (Some(s), _) => s.parse()?,
+        (None, Some(b)) => b,
+        (None, None) => anyhow::bail!("Pass --bid (SealedBid pubkey) or ensure listing has winning_bid"),
+    };
+
     let (profile_pda, _) =
         Pubkey::find_program_address(&[b"provider", listing.provider.as_ref()], &program_id);
 
     let accounts = marketplace::accounts::LeaveFeedback {
         listing: listing_pda,
         profile: profile_pda,
-        buyer,
+        bid: bid_pk,
+        bidder: buyer,
     };
 
     let ix = Instruction {

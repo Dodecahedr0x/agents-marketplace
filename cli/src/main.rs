@@ -27,9 +27,9 @@ pub enum Commands {
     ListService(commands::list_service::ListServiceArgs),
     /// Start the auction for a listing
     StartAuction(commands::start_auction::StartAuctionArgs),
-    /// Initialize a bid account on-chain (before delegating to TEE)
+    /// Initialize a bid account (permission) on-chain; optional delegation for ER
     InitBid(commands::init_bid::InitBidArgs),
-    /// Activate a bid on a listing inside the TEE (bid must be initialized first)
+    /// Place a bid (public Solana). Escrow moves USDC; Vickrey fields update on the listing.
     PlaceBid(commands::place_bid::PlaceBidArgs),
     /// Check auction status and results
     CheckAuction(commands::check_auction::CheckAuctionArgs),
@@ -39,20 +39,18 @@ pub enum Commands {
     WatchProvider(commands::watch_provider::WatchProviderArgs),
     /// Poll all listings relevant to the buyer wallet (watch file + on-chain; Ctrl+C to stop)
     WatchBidder(commands::watch_bidder::WatchBidderArgs),
-    /// Periodically find auctions that need `resolve_auction` (emit JSON; optional --execute)
+    /// Periodically find listings that need `resolve_listing` (emit JSON; optional --execute)
     ResolveKeeper(commands::resolve_keeper::ResolveKeeperArgs),
     /// Local state for agent automation (budget, watched ids, resolution hints, tasks)
     AgentState(commands::agent_state::AgentStateArgs),
-    /// Record delivery text/links on the winning bid (provider only)
-    RecordProviderOutput(commands::record_provider_output::RecordProviderOutputArgs),
-    /// Trigger auction resolution (after time expires)
-    ResolveAuction(commands::resolve_auction::ResolveAuctionArgs),
-    /// Confirm service delivery (as buyer)
-    ConfirmDelivery(commands::confirm_delivery::ConfirmDeliveryArgs),
-    /// Rate a provider (score 1-5)
+    /// Set bidder need or provider output on the bid-details PDA (rollup / `set_details`)
+    SetDetails(commands::set_details::SetDetailsArgs),
+    /// After auction end: set listing to AwaitingDelivery or cancel if no bids
+    ResolveListing(commands::resolve_listing::ResolveListingArgs),
+    /// Rate a provider (score 1-5) as winning bidder after the listing is `Completed`
     LeaveFeedback(commands::leave_feedback::LeaveFeedbackArgs),
-    /// Claim escrowed funds after delivery timeout (as provider)
-    ClaimTimeout(commands::claim_timeout::ClaimTimeoutArgs),
+    /// After delivery window: provider moves escrow to their ATA (Vickrey price minus fee)
+    Claim(commands::claim::ClaimArgs),
     /// Browse service listings (`--json` / `--provider` for agents)
     ListServices(commands::list_services::ListServicesArgs),
     /// View your provider profile and reputation
@@ -76,11 +74,10 @@ async fn main() -> anyhow::Result<()> {
         Commands::WatchBidder(args) => commands::watch_bidder::execute(args).await,
         Commands::ResolveKeeper(args) => commands::resolve_keeper::execute(args).await,
         Commands::AgentState(args) => commands::agent_state::execute(args).await,
-        Commands::RecordProviderOutput(args) => commands::record_provider_output::execute(args).await,
-        Commands::ResolveAuction(args) => commands::resolve_auction::execute(args).await,
-        Commands::ConfirmDelivery(args) => commands::confirm_delivery::execute(args).await,
+        Commands::SetDetails(args) => commands::set_details::execute(args).await,
+        Commands::ResolveListing(args) => commands::resolve_listing::execute(args).await,
         Commands::LeaveFeedback(args) => commands::leave_feedback::execute(args).await,
-        Commands::ClaimTimeout(args) => commands::claim_timeout::execute(args).await,
+        Commands::Claim(args) => commands::claim::execute(args).await,
         Commands::ListServices(args) => commands::list_services::execute(args).await,
         Commands::MyProfile => commands::my_profile::execute().await,
     }

@@ -2,7 +2,7 @@
   "name": "agents-marketplace",
   "private": true,
   "scripts": {
-    "build:program": "anchor build",
+    "build:program": "anchor build && cp target/idl/marketplace.json app/src/idl/marketplace.json && cp target/types/marketplace.ts app/src/idl/marketplace.ts",
     "test:program": "cargo test --manifest-path program-tests/Cargo.toml",
     "test:tee": "pnpm exec vitest run tests/tee",
     "test:cli": "cargo test --manifest-path cli/Cargo.toml",

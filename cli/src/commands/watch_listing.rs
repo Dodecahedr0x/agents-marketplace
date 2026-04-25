@@ -19,7 +19,9 @@ use tokio::time::{Duration, MissedTickBehavior};
 
 use crate::suggested_action::{self, action_audience, RESOLVE_DUE};
 use crate::utils;
-use crate::watch_common::{http_to_ws, json_line, maybe_emit_line, now_ts, should_emit, WatchRoleFilter};
+use crate::watch_common::{
+    http_to_ws, json_line, maybe_emit_line, now_ts, should_emit, winning_bidder_for, WatchRoleFilter,
+};
 
 #[derive(Args)]
 pub struct WatchListingArgs {
@@ -32,7 +34,7 @@ pub struct WatchListingArgs {
     /// Wallet pubkey for next-step disambiguation (default: from config keypair if `--role` is set)
     #[arg(long = "self")]
     pub self_pubkey: Option<String>,
-    /// Optional winning [SealedBid] pubkey — subscribes to `bid_meta` for `provider_output` changes
+    /// Optional SealedBid pubkey — subscribes to `bid-details` PDA for `provider_output` changes (rollup account; public RPC may be a no-op)
     #[arg(long)]
     pub bid_pda: Option<String>,
     /// Poll interval for the off-chain `resolve_due` signal (seconds)
@@ -40,8 +42,11 @@ pub struct WatchListingArgs {
     pub poll_secs: u64,
 }
 
-pub(crate) fn bid_meta_pda(bid: &Pubkey) -> (Pubkey, u8) {
-    Pubkey::find_program_address(&[b"bid_meta", bid.as_ref()], &utils::program_id())
+pub(crate) fn bid_details_pda(bid: &Pubkey) -> (Pubkey, u8) {
+    Pubkey::find_program_address(
+        &[marketplace::state::BidDetails::SEED, bid.as_ref()],
+        &utils::program_id(),
+    )
 }
 
 pub async fn execute(args: WatchListingArgs) -> anyhow::Result<()> {
@@ -72,7 +77,7 @@ pub async fn execute(args: WatchListingArgs) -> anyhow::Result<()> {
     // --- optional bid_meta (own PubsubClient so the stream is 'static in the task)
     let bid_handle = if let Some(ref s) = args.bid_pda {
         let bid_pk = Pubkey::from_str(s).context("Invalid --bid-pda")?;
-        let (meta_pda, _) = bid_meta_pda(&bid_pk);
+        let (meta_pda, _) = bid_details_pda(&bid_pk);
         let bid_cfg = RpcAccountInfoConfig {
             commitment: Some(CommitmentConfig::confirmed()),
             min_context_slot: None,
@@ -98,16 +103,19 @@ pub async fn execute(args: WatchListingArgs) -> anyhow::Result<()> {
                     Ok(d) => d,
                     Err(_) => continue,
                 };
-                let ready = match marketplace::state::BidDetailsPayload::read(&data) {
-                    Ok(p) => !p.provider_output.is_empty(),
-                    Err(_) => false,
+                let ready = if data.len() > 8 {
+                    marketplace::state::BidDetails::read(&data[8..])
+                        .map(|d| !d.provider_output.is_empty())
+                        .unwrap_or(false)
+                } else {
+                    false
                 };
                 let mut prev = last_out.lock().await;
                 if prev.is_none() || *prev != Some(ready) {
                     let v = serde_json::json!({
-                        "kind": "bid_meta_update",
+                        "kind": "bid_details_update",
                         "bid_pda": bid_pk.to_string(),
-                        "bid_meta_pda": meta_pda.to_string(),
+                        "bid_details_pda": meta_pda.to_string(),
                         "provider_output_non_empty": ready,
                         "now": now_ts(),
                     });
@@ -167,9 +175,10 @@ pub async fn execute(args: WatchListingArgs) -> anyhow::Result<()> {
             if !matches!(listing.status, ListingStatus::AuctionOpen) {
                 latch2.store(false, Ordering::Relaxed);
             }
+            let wb = winning_bidder_for(&rpc, &listing);
             if let Some(ref p) = prev {
                 if p.status != listing.status
-                    || p.winner != listing.winner
+                    || p.winning_bid != listing.winning_bid
                     || p.winning_price != listing.winning_price
                 {
                     maybe_emit_line(
@@ -177,11 +186,12 @@ pub async fn execute(args: WatchListingArgs) -> anyhow::Result<()> {
                         &listing,
                         now,
                         self_key,
+                        wb,
                         "listing_transition",
                         serde_json::json!({
                             "from_status": format!("{:?}", p.status),
                             "to_status": format!("{:?}", listing.status),
-                            "winner": listing.winner.map(|w| w.to_string()),
+                            "winning_bidder": wb.map(|w| w.to_string()),
                         }),
                     );
                 }
@@ -191,6 +201,7 @@ pub async fn execute(args: WatchListingArgs) -> anyhow::Result<()> {
                     &listing,
                     now,
                     self_key,
+                    wb,
                     "listing_snapshot",
                     serde_json::json!({}),
                 );
@@ -222,16 +233,18 @@ pub async fn execute(args: WatchListingArgs) -> anyhow::Result<()> {
             }
             let now = now_ts();
             *last_listing3.lock().await = Some(listing.clone());
-            let a = suggested_action::suggested_action(&listing, now, self_key.as_ref());
+            let wb = winning_bidder_for(&rpc, &listing);
+            let a = suggested_action::suggested_action(&listing, now, self_key.as_ref(), wb);
             if a == RESOLVE_DUE {
                 if !latch3.load(Ordering::Relaxed) {
                     latch3.store(true, Ordering::Relaxed);
                     let aud = action_audience(&listing, a);
                     if should_emit(role, aud) {
+                        let auction_end = utils::listing_auction_end(&listing);
                         let v = serde_json::json!({
                             "kind": "resolve_due",
                             "listing_id": listing.listing_id,
-                            "auction_end": listing.auction_end,
+                            "auction_end": auction_end,
                             "now": now,
                             "suggested_action": a,
                             "suggested_for": "all",
@@ -250,12 +263,14 @@ pub async fn execute(args: WatchListingArgs) -> anyhow::Result<()> {
         let rpc0 = utils::get_rpc_client(&config);
         if let Ok(data) = rpc0.get_account_data(&listing_pda) {
             if let Ok(listing) = ServiceListing::try_deserialize(&mut &data[..]) {
+                let wb = winning_bidder_for(&rpc0, &listing);
                 *last_listing.lock().await = Some(listing.clone());
                 maybe_emit_line(
                     role,
                     &listing,
                     now_ts(),
                     self_key,
+                    wb,
                     "listing_snapshot",
                     serde_json::json!({"source":"initial"}),
                 );

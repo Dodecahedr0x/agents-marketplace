@@ -9,8 +9,7 @@ import {
 import { WalletModalProvider } from "@solana/wallet-adapter-react-ui";
 import { type ReactNode, useState } from "react";
 import "@solana/wallet-adapter-react-ui/styles.css";
-
-const DEVNET_RPC = "https://api.devnet.solana.com";
+import { DEVNET_RPC } from "~/lib/rpc";
 
 export function WalletProviderWrapper({ children }: { children: ReactNode }) {
   const [wallets] = useState<WalletAdapter[]>(() => [new PhantomWalletAdapter()]);

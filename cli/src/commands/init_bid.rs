@@ -8,8 +8,8 @@ use solana_sdk::transaction::Transaction;
 
 use crate::utils;
 
-/// Default = [`marketplace::state::BidDetailsPayload::min_ephemeral_data_len`].
-const DEFAULT_EPHEMERAL_DATA_LEN: u32 = marketplace::state::BidDetailsPayload::min_ephemeral_data_len();
+/// Default = [`marketplace::state::BidDetails::min_ephemeral_data_len`].
+const DEFAULT_EPHEMERAL_DATA_LEN: u32 = marketplace::state::BidDetails::min_ephemeral_data_len();
 
 #[derive(Args)]
 pub struct InitBidArgs {
@@ -44,7 +44,7 @@ pub async fn execute(args: InitBidArgs) -> anyhow::Result<()> {
 
     let accounts = marketplace::accounts::InitBid {
         bid: bid_pda,
-        permission: permission_pda,
+        bid_permission: permission_pda,
         permission_program: permission_program_id,
         bidder,
         system_program: solana_sdk::system_program::id(),
@@ -71,7 +71,7 @@ pub async fn execute(args: InitBidArgs) -> anyhow::Result<()> {
     println!("  Bid PDA: {}", bid_pda);
     println!("  Permission: {}", permission_pda);
     println!("  Signature: {}", sig);
-    println!("\nThis bid is ready to be delegated to the TEE, then activated with `place-bid`.");
+    println!("\nUse `place-bid` to activate this bid on the listing (public Solana). Optional: delegate accounts via the program `delegate` instruction for ER workflows.");
 
     Ok(())
 }

@@ -27,7 +27,7 @@ fn help_lists_core_commands() {
     assert
         .success()
         .stdout(predicates::str::is_match("place-bid").unwrap())
-        .stdout(predicates::str::is_match("resolve-auction").unwrap());
+        .stdout(predicates::str::is_match("resolve-listing").unwrap());
 }
 
 #[test]
@@ -37,8 +37,8 @@ fn place_bid_requires_args() {
 }
 
 #[test]
-fn resolve_auction_requires_args() {
-    let assert = run_with_isolated_config(&["resolve-auction"]);
+fn resolve_listing_requires_args() {
+    let assert = run_with_isolated_config(&["resolve-listing"]);
     assert.failure();
 }
 

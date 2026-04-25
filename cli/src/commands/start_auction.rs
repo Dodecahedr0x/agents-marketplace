@@ -23,33 +23,21 @@ pub async fn execute(args: StartAuctionArgs) -> anyhow::Result<()> {
     let provider = keypair.pubkey();
     let (marketplace_pda, _) = Pubkey::find_program_address(&[b"marketplace"], &program_id);
 
-    let marketplace_data = client.get_account_data(&marketplace_pda)?;
-    let marketplace_config: marketplace::state::MarketplaceConfig =
-        anchor_lang::AccountDeserialize::try_deserialize(&mut &marketplace_data[..])?;
-
     let (listing_pda, _) = Pubkey::find_program_address(
         &[b"listing", &args.listing_id.to_le_bytes()],
-        &program_id,
-    );
-    let (escrow_pda, _) = Pubkey::find_program_address(
-        &[b"escrow", &args.listing_id.to_le_bytes()],
         &program_id,
     );
 
     let accounts = marketplace::accounts::StartAuction {
         marketplace: marketplace_pda,
         listing: listing_pda,
-        escrow_vault: escrow_pda,
-        usdc_mint: marketplace_config.usdc_mint,
-        provider,
-        token_program: spl_token::id(),
         system_program: solana_sdk::system_program::id(),
     };
 
     let ix = Instruction {
         program_id,
         accounts: accounts.to_account_metas(None),
-        data: marketplace::instruction::StartAuction.data(),
+        data: marketplace::instruction::StartAuction {}.data(),
     };
 
     let recent_blockhash = client.get_latest_blockhash()?;
@@ -57,7 +45,6 @@ pub async fn execute(args: StartAuctionArgs) -> anyhow::Result<()> {
 
     let sig = client.send_and_confirm_transaction(&tx)?;
     println!("Auction started for listing {}!", args.listing_id);
-    println!("  Escrow vault: {}", escrow_pda);
     println!("  Signature: {}", sig);
 
     Ok(())

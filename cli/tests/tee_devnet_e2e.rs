@@ -1,5 +1,5 @@
 //! Optional devnet + TEE end-to-end: public RPC (profile, listing, start, init-bid), harness
-//! (`create_auction_permission`, `delegate_*`), then CLI `place-bid` / `resolve-auction` on the TEE RPC.
+//! then CLI `place-bid` (public RPC) and `resolve-listing`.
 //!
 //! **Requires:** `TEE_INTEGRATION=1`, `MARKETPLACE_PROVIDER_KEYPAIR`, `MARKETPLACE_BIDDER_KEYPAIR`
 //! (paths to JSON keypairs), both funded with SOL; bidder with enough devnet **USDC** for `min_bid`
@@ -10,10 +10,8 @@
 //!
 //! Use `TEE_E2E_SKIP_CREATE_PROFILE=1` if the provider already has a profile (skips `create-profile`).
 
-use agents_marketplace_cli::integration_harness;
 use assert_cmd::Command;
 use solana_sdk::signature::Keypair;
-use solana_sdk::signer::Signer;
 use std::fs;
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -92,12 +90,10 @@ fn devnet_tee_full_auction_cli() {
     let provider_path = PathBuf::from(provider_path);
     let bidder_path = PathBuf::from(bidder_path);
     let _provider = read_keypair(&provider_path);
-    let bidder = read_keypair(&bidder_path);
-    let bidder_pk = bidder.pubkey();
+    let _bidder = read_keypair(&bidder_path);
 
     let rpc = rpc_url();
     let tee = tee_url();
-    let public = integration_harness::rpc_client_public(&rpc);
 
     let root = tempfile::tempdir().expect("tmp");
     let config_home = root.path();
@@ -168,11 +164,6 @@ fn devnet_tee_full_auction_cli() {
         String::from_utf8_lossy(&o.stderr)
     );
 
-    let p = read_keypair(&provider_path);
-    integration_harness::create_auction_permission(&public, &p, listing_id).expect("create_auction_permission");
-    integration_harness::delegate_listing(&public, &p, listing_id).expect("delegate_listing");
-    integration_harness::delegate_bid(&public, &bidder, nonce).expect("delegate_bid");
-
     let o = run_cli(
         config_home,
         &[
@@ -183,8 +174,6 @@ fn devnet_tee_full_auction_cli() {
             "1.0",
             "--nonce",
             &nonce.to_string(),
-            "--bidder-need",
-            "e2e",
         ],
     );
     assert!(
@@ -196,20 +185,17 @@ fn devnet_tee_full_auction_cli() {
     std::thread::sleep(Duration::from_secs(12));
 
     write_config(&toml, &rpc, &provider_path, &tee);
-    let pair = format!("{bidder_pk}:{nonce}");
     let o = run_cli(
         config_home,
         &[
-            "resolve-auction",
+            "resolve-listing",
             "--listing-id",
             &listing_id.to_string(),
-            "--bidders",
-            &pair,
         ],
     );
     assert!(
         o.status.success(),
-        "resolve-auction: {}",
+        "resolve-listing: {}",
         String::from_utf8_lossy(&o.stderr)
     );
     let s = String::from_utf8_lossy(&o.stdout);

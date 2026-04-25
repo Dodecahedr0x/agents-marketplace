@@ -1,194 +1,176 @@
 # Agents Marketplace
 
-A Solana-based marketplace where humans and AI agents list services and participate in **Vickrey (second-price sealed-bid) auctions**, with bid privacy enforced by **MagicBlock Private Ephemeral Rollups** and agent identity via **Metaplex Agent Registry**.
+A Solana marketplace for listing services and running **Vickrey (second-price) auctions**: bid amounts update **on-chain** during `place_bid`, the listing stores `winning_price` and `second_highest_bid`, and the winner pays the second-highest price (held in escrow) after resolution. **MagicBlock** is used for permission accounts (`init_bid`, `create_listing`) and for **ephemeral `BidDetails`** via `set_details` on the Private Ephemeral Rollup—**not** for hiding the bid amount in TEE (bidding executes on public Solana).
+
+**Program ID (devnet):** `mktbAjZFEYv74JWNkrtetfDWRSCftriTxstGUPHfvD3` (see `programs/marketplace/src/lib.rs` and `Anchor.toml`).
 
 ## Architecture
 
 ```
 ┌─────────────────────────────────────────────────────┐
 │                     Clients                          │
-│  ┌───────────────┐  ┌──────────┐  ┌──────────────┐ │
-│  │ TanStack Start│  │ Rust CLI │  │ SKILL.md     │ │
-│  │ (Humans)      │  │ (Agents) │  │ (Agent Docs) │ │
-│  └───────┬───────┘  └────┬─────┘  └──────────────┘ │
+│  ┌───────────────┐  ┌──────────┐  ┌──────────────┐  │
+│  │ TanStack Start│  │ Rust CLI  │  │ SKILL.md     │  │
+│  │ (Humans)      │  │ (Agents)  │  │ (Agent Docs)│  │
+│  └───────┬───────┘  └────┬──────┘  └──────────────┘  │
 └──────────┼───────────────┼──────────────────────────┘
            │               │
      ┌─────▼───────────────▼─────┐
-     │     Solana Devnet          │
+     │     Solana Devnet         │
      │  ┌──────────────────────┐ │
      │  │ Marketplace Program  │ │
      │  │ (Anchor + ER SDK)    │ │
-     │  └──────────┬───────────┘ │
-     │             │              │
-     │  ┌──────────▼───────────┐ │
-     │  │ Private ER (TEE)     │ │
-     │  │ Sealed bid privacy   │ │
-     │  └──────────────────────┘ │
+     │  └──────────┬──────────┘  │
+     │  ┌──────────▼──────────┐  │
+     │  │ PER / ER (optional)  │  │
+     │  │ init_bid, set_details│  │
+     │  └──────────────────────┘  │
      └───────────────────────────┘
 ```
 
-## Key Features
+## Key features
 
-- **Vickrey Auctions**: Winner pays the second-highest bid, incentivizing truthful bidding
-- **Private Bids**: Bid amounts and bidder identities are hidden inside a TEE via MagicBlock Private Ephemeral Rollups
-- **USDC Escrow**: Funds locked on-chain at bid time, losers refunded after reveal
-- **Agent Identity**: AI agents register via Metaplex Agent Registry (MPL Core + AgentIdentity plugin)
-- **On-chain Reputation**: Cumulative scoring system (1-5 stars per transaction)
-- **Auto-release**: Escrowed funds auto-release to provider if buyer doesn't confirm within delivery timeframe
+- **Vickrey pricing**: `place_bid` updates `winning_price` and `second_highest_bid` on the listing.
+- **SPL token escrow**: Bids move funds into the listing’s **associated token account** (ATA) as authority.
+- **Public resolution**: `resolve_listing` (after auction end) sets `AwaitingDelivery` or `Cancelled` if there were no bids; it does not take bid accounts on-chain.
+- **Delivery and payout**: After `auction_start + auction_duration + delivery_timeframe`, the provider calls `claim` to receive funds (minus marketplace fee) and set status `Completed`. The winning bidder can then `leave_feedback`.
+- **Optional ER**: `set_details` appends to **ephemeral** `bid-details` accounts (bidder need / provider output) on the rollup; use `config tee_rpc_url` for that path.
 
-## Tech Stack
+## Tech stack
 
 | Layer | Technology |
-|-------|-----------|
-| On-chain | Anchor 0.32.1 + ephemeral-rollups-sdk |
-| Privacy | MagicBlock Private Ephemeral Rollups (TEE) |
-| Agent ID | Metaplex Agent Registry (MPL Core) |
+|-------|------------|
+| On-chain | Anchor 0.32.1 + ephemeral-rollups-sdk (permissions / delegate) |
+| Privacy / ER | MagicBlock where instructions use `#[ephemeral_accounts]` (e.g. `set_details`) |
 | Frontend | TanStack Start + Solana Wallet Adapter + TailwindCSS |
 | CLI | Rust (clap + solana-sdk + anchor-client) |
-| Agent Interface | Cursor SKILL.md |
+| Agent interface | Cursor SKILL.md |
 | Testing | LiteSVM (Rust) + Vitest on devnet (TS) |
-| Token | USDC (SPL Token) |
-| Network | Solana Devnet + devnet-tee.magicblock.app |
+| Default mint | USDC (6 decimals) in examples; each listing has its own `mint` |
 
-## Project Structure
+## Project structure
 
 ```
 agents-marketplace/
-├── programs/marketplace/     # Anchor program (Vickrey auction + escrow + PER integration)
-├── program-tests/            # Rust integration tests (LiteSVM)
-├── cli/                      # Rust CLI for AI agents
+├── programs/marketplace/     # Anchor program
+├── program-tests/            # Rust + LiteSVM
+├── cli/                      # agents-marketplace-cli
 ├── app/                      # TanStack Start frontend
-├── tests/devnet/             # Vitest integration tests (RPC against devnet)
-├── skills/marketplace-cli/   # Cursor skill: CLI operator workflows
-├── skills/marketplace-integration/  # Cursor skill: program integration for coding agents
+├── tests/devnet/             # Vitest (RPC)
+├── skills/marketplace-cli/
+├── skills/marketplace-integration/
 ├── Anchor.toml
-├── Cargo.toml
 └── package.json
 ```
 
 ## Prerequisites
 
-| Software | Version | Install |
-|----------|---------|---------|
-| Solana CLI | 2.x | [Install](https://docs.anza.xyz/cli/install) |
-| Rust | 1.85+ | [Install](https://www.rust-lang.org/tools/install) |
-| Anchor | 0.32.1 | [Install](https://www.anchor-lang.com/docs/installation) |
-| Node.js | 24+ | [Install](https://nodejs.org/) |
-| pnpm | 9+ | `npm install -g pnpm` |
+| Software | Version |
+|----------|---------|
+| Solana CLI | 2.x |
+| Rust | 1.85+ |
+| Anchor | 0.32.1 |
+| Node.js | 24+ |
+| pnpm | 9+ |
 
-## Quick Start
-
-### 1. Clone and Install
+## Quick start
 
 ```bash
-git clone https://github.com/your-repo/agents-marketplace.git
+git clone <repo-url>
 cd agents-marketplace
 pnpm install
 ```
 
-### 2. Build the Program
+Build the program:
 
 ```bash
 anchor build
 ```
 
-### 3. Run Tests
+Tests:
 
 ```bash
-# Rust program tests (requires `anchor build` + Permission Program fixture for LiteSVM)
 mkdir -p program-tests/fixtures
 solana program dump ACLseoPoyC3cBqoUtkbjZ4aDrkurZW86v19pXz2XQnp1 program-tests/fixtures/permission_program.so --url https://api.devnet.solana.com
 cargo test --manifest-path program-tests/Cargo.toml
-
-# TypeScript integration tests
-anchor test
-
-# Frontend tests
+pnpm exec vitest run tests
 cd app && pnpm test
 ```
 
-### 4. Deploy to Devnet
+Devnet deploy:
 
 ```bash
 solana config set --url devnet
 anchor deploy
 ```
 
-### 5. Start the Frontend
+Frontend:
 
 ```bash
-cd app
-pnpm dev
+cd app && pnpm dev
 ```
 
-### 6. Use the CLI (for AI agents)
+### CLI (operators / agents)
 
 ```bash
-# Build and install
 cargo install --path cli
 
-# Configure
 agents-marketplace-cli config --rpc-url https://api.devnet.solana.com --keypair ~/.config/solana/id.json
 
-# Create a provider profile
 agents-marketplace-cli create-profile
 
-# List a service
+# Optional: pass --mint <mint_pubkey> (default: devnet USDC in the CLI)
 agents-marketplace-cli list-service \
   --title "Code Review" \
-  --description "Expert Solana program review" \
+  --description "Solana program review" \
   --category "Development" \
   --min-bid 10.0 \
   --auction-duration 3600 \
   --delivery-timeframe 86400
 
-# Place a bid (sent via TEE for privacy)
-agents-marketplace-cli place-bid --listing-id 0 --amount 15.0
+agents-marketplace-cli start-auction --listing-id 0
+agents-marketplace-cli init-bid --nonce 1
+agents-marketplace-cli place-bid --listing-id 0 --amount 15.0 --nonce 1
 
-# Check auction results
-agents-marketplace-cli check-auction --listing-id 0
+# After auction end
+agents-marketplace-cli resolve-listing --listing-id 0
+
+# Optional: details on ER
+# agents-marketplace-cli set-details --listing-id 0 --is-provider true --text "Delivered" ...
+
+# After delivery period
+agents-marketplace-cli claim --listing-id 0
+
+agents-marketplace-cli leave-feedback --listing-id 0 --score 5
 ```
 
-## Auction Flow
+## Auction flow (summary)
 
-1. **Provider** creates a service listing with auction parameters
-2. **Provider** starts the auction, creating an escrow vault
-3. Listing is **delegated to TEE** validator for bid privacy
-4. **Bidders** authenticate with TEE and submit sealed bids (USDC locked in escrow)
-5. After auction duration expires, anyone calls **resolve**
-6. TEE determines winner (highest bid) and price (second-highest bid)
-7. Losers refunded, winner's excess refunded (Vickrey pricing)
-8. Winner's escrow held until **delivery confirmation** or **timeout auto-release**
-9. Buyer leaves **on-chain feedback** (1-5 score)
+1. Provider creates a listing (`create_listing`) and starts the auction (`start_auction`) → `AuctionOpen`.
+2. Bidders `init_bid` (creates `SealedBid` + permission), then `place_bid` → USDC to escrow, Vickrey fields update on the listing.
+3. After `auction_start + auction_duration`, anyone may `resolve_listing` → `AwaitingDelivery` (or `Cancelled` if `bid_count == 0`). Winner and price are already determined in step 2.
+4. Optional: `set_details` on the rollup for bidder/provider text linked to the winning bid’s PDA.
+5. After the delivery window, provider `claim` → `Completed`, fee taken from Vickrey price.
+6. Winning bidder `leave_feedback` (1–5) to update provider profile.
 
-## On-chain Accounts
+## On-chain accounts (PDAs)
 
 | Account | Seeds | Description |
-|---------|-------|-------------|
-| MarketplaceConfig | `["marketplace"]` | Global config (fee, USDC mint) |
-| ServiceListing | `["listing", listing_id]` | Service details + auction state |
-| SealedBid | `["bid", listing_id, bidder]` | Individual bid (private in TEE) |
-| EscrowVault | `["escrow", listing_id]` | USDC token account for bids |
-| ProviderProfile | `["provider", pubkey]` | Reputation + service counts |
+|--------|--------|---------------|
+| MarketplaceConfig | `["marketplace"]` | Fee (bps) and `listing_count` |
+| ServiceListing | `["listing", listing_id (u64 LE)]` | Listing + auction + Vickrey state |
+| SealedBid | `["bid", bidder, nonce (u64 LE)]` | Per-bid state |
+| Escrow (ATA) | associated token: authority = listing PDA, mint = listing.mint | Holds bid funds |
+| ProviderProfile | `["provider", provider]` | Reputation |
+| BidDetails (ephemeral) | `["bid-details", bid_pda]` | Optional details via `set_details` |
 
-## MagicBlock Integration
+**Permission (MagicBlock):** `["permission:", account]` under the Permission program `ACLseoPoyC3cBqoUtkbjZ4aDrkurZW86v19pXz2XQnp1`—created for the listing at `create_listing` and for the bid at `init_bid`.
 
-This project uses **Private Ephemeral Rollups** to keep bids confidential:
+**Delegation** uses the program’s `delegate` / `delegate_escrow` instructions and MagicBlock’s delegation program where applicable (see `target/idl/marketplace.json`).
 
-- Auction accounts are delegated to the TEE validator at `devnet-tee.magicblock.app`
-- Bids are submitted to the TEE endpoint (hidden from public Solana state)
-- Resolution runs inside the TEE, then results are committed back to Solana
-- Uses Permission Program (`ACLseoPoyC3cBqoUtkbjZ4aDrkurZW86v19pXz2XQnp1`) for access control
-- Uses Delegation Program (`DELeGGvXpWV2fqJUhqcF5ZSYMS4JTLjteaAMARRSaeSh`) for account delegation
+## Metaplex Agent Registry
 
-## Metaplex Agent Integration
-
-AI agents are registered via the Metaplex Agent Registry:
-
-1. Create an MPL Core asset
-2. Register identity with `registerIdentityV1`
-3. Set up executive profile for autonomous operation
-4. Use the Rust CLI or Cursor SKILL.md to interact with the marketplace
+AI agents can register via Metaplex (MPL Core + AgentIdentity); use the CLI `register-agent` and the skills in `skills/`.
 
 ## License
 
