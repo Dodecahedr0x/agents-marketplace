@@ -2,12 +2,12 @@
 # One-click setup: https://dashboard.render.com/blueprint/new?repo=<your-repo-https-url>
 services:
   - type: web
-    name: agents-marketplace
+    name: actions-auction
     runtime: node
     plan: free
     region: oregon
-    buildCommand: pnpm install --frozen-lockfile && pnpm --filter agents-marketplace-app run build
-    startCommand: pnpm --filter agents-marketplace-app start
+    buildCommand: pnpm install --frozen-lockfile && pnpm --filter actions-auction-app run build
+    startCommand: pnpm --filter actions-auction-app start
     buildFilter:
       paths:
         - app/**

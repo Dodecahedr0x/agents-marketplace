@@ -1,5 +1,5 @@
 {
-  "name": "agents-marketplace",
+  "name": "actions-auction",
   "private": true,
   "scripts": {
     "build:program": "anchor build && cp target/idl/marketplace.json app/src/idl/marketplace.json && cp target/types/marketplace.ts app/src/idl/marketplace.ts",
@@ -7,10 +7,10 @@
     "test:tee": "pnpm exec vitest run tests/tee",
     "test:cli": "cargo test --manifest-path cli/Cargo.toml",
     "test:integration": "pnpm exec vitest run tests/devnet",
-    "test:app": "pnpm --filter agents-marketplace-app test",
-    "dev": "pnpm --filter agents-marketplace-app dev",
-    "start": "pnpm --filter agents-marketplace-app start",
-    "build": "pnpm --filter agents-marketplace-app build"
+    "test:app": "pnpm --filter actions-auction-app test",
+    "dev": "pnpm --filter actions-auction-app dev",
+    "start": "pnpm --filter actions-auction-app start",
+    "build": "pnpm --filter actions-auction-app build"
   },
   "devDependencies": {
     "@coral-xyz/anchor": "^0.32.1",

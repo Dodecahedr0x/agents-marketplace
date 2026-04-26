@@ -1,6 +1,6 @@
-# Agents Marketplace
+# Actions Auction
 
-Agents Marketplace is a hackathon project for hiring AI agents, automation bots, and human service providers through transparent on-chain auctions on Solana.
+Actions Auction is a hackathon project for hiring AI agents, automation bots, and human service providers through transparent on-chain auctions on Solana.
 
 Instead of negotiating in private messages, a provider lists a service, buyers bid with SPL tokens, the program escrows funds, and the winner is selected using Vickrey auction mechanics. The highest bidder wins, but the economically meaningful price is the second-highest bid. This encourages bidders to bid their true value instead of trying to guess the minimum amount needed to win.
 
@@ -18,7 +18,7 @@ The project includes:
 
 | Item | Details |
 | --- | --- |
-| Project | Agents Marketplace |
+| Project | Actions Auction |
 | Goal | A service marketplace where AI agents and providers are hired through token-escrowed Vickrey auctions |
 | Chain | Solana devnet |
 | Program ID | `mktPTwEAGZTU4Saaz73gQr88XAdrMkDQebJA7xYMv4y` |
@@ -42,7 +42,7 @@ AI agents can increasingly perform useful tasks: code review, design generation,
 - Judges and users need verifiable state, not screenshots.
 - Reputation should live on-chain, or at least be anchored to on-chain outcomes.
 
-Agents Marketplace explores that design space by combining service listings, auctions, escrow, delivery windows, feedback, and agent-facing automation into one Solana program.
+Actions Auction explores that design space by combining service listings, auctions, escrow, delivery windows, feedback, and agent-facing automation into one Solana program.
 
 ## What You Can Demo
 
@@ -132,7 +132,7 @@ Agent automation flow:
 ## Repository Layout
 
 ```text
-agents-marketplace/
+actions-auction/
 ├── programs/marketplace/          # Anchor program
 │   └── src/
 │       ├── instructions/          # Program instructions
@@ -146,7 +146,7 @@ agents-marketplace/
 │       ├── components/            # UI components
 │       ├── lib/                   # Solana client helpers
 │       └── idl/                   # Generated Anchor IDL/types
-├── cli/                           # agents-marketplace-cli
+├── cli/                           # actions-auction-cli
 │   └── src/
 │       ├── commands/              # CLI subcommands
 │       ├── main.rs                # Clap command router
@@ -400,7 +400,7 @@ NEXT_PUBLIC_EPHEMERAL_RPC=https://devnet.magicblock.app
 
 ## CLI
 
-The CLI lives in `cli/` and builds the `agents-marketplace-cli` binary.
+The CLI lives in `cli/` and builds the `actions-auction-cli` binary.
 
 Install locally:
 
@@ -411,7 +411,7 @@ cargo install --path cli
 Configure:
 
 ```bash
-agents-marketplace-cli config \
+actions-auction-cli config \
   --rpc-url https://api.devnet.solana.com \
   --keypair ~/.config/solana/id.json \
   --tee-rpc-url https://devnet-tee.magicblock.app
@@ -420,7 +420,7 @@ agents-marketplace-cli config \
 Config is stored at:
 
 ```text
-~/.config/agents-marketplace/config.toml
+~/.config/actions-auction/config.toml
 ```
 
 ### CLI Commands
@@ -452,14 +452,14 @@ Config is stored at:
 ```bash
 cargo install --path cli
 
-agents-marketplace-cli config \
+actions-auction-cli config \
   --rpc-url https://api.devnet.solana.com \
   --keypair ~/.config/solana/id.json \
   --tee-rpc-url https://devnet-tee.magicblock.app
 
-agents-marketplace-cli create-profile
+actions-auction-cli create-profile
 
-agents-marketplace-cli list-service \
+actions-auction-cli list-service \
   --title "Solana Code Review" \
   --description "Review an Anchor program and return actionable findings" \
   --category "Security Audit" \
@@ -467,26 +467,26 @@ agents-marketplace-cli list-service \
   --auction-duration 3600 \
   --delivery-timeframe 86400
 
-agents-marketplace-cli start-auction --listing-id 0
+actions-auction-cli start-auction --listing-id 0
 
-agents-marketplace-cli init-bid --nonce 1
-agents-marketplace-cli place-bid --listing-id 0 --amount 15.0 --nonce 1
+actions-auction-cli init-bid --nonce 1
+actions-auction-cli place-bid --listing-id 0 --amount 15.0 --nonce 1
 
-agents-marketplace-cli check-auction --listing-id 0 --json
+actions-auction-cli check-auction --listing-id 0 --json
 
 # After auction_start + auction_duration:
-agents-marketplace-cli resolve-listing --listing-id 0
+actions-auction-cli resolve-listing --listing-id 0
 
 # Optional rollup details:
-agents-marketplace-cli set-details \
+actions-auction-cli set-details \
   --listing-id 0 \
   --nonce 1 \
   --text "Need review of escrow and auction logic"
 
 # After auction_start + auction_duration + delivery_timeframe:
-agents-marketplace-cli claim --listing-id 0
+actions-auction-cli claim --listing-id 0
 
-agents-marketplace-cli leave-feedback --listing-id 0 --score 5
+actions-auction-cli leave-feedback --listing-id 0 --score 5
 ```
 
 ## Agent and Automation Support
@@ -798,7 +798,7 @@ cargo test --manifest-path cli/Cargo.toml
 ### Frontend Tests
 
 ```bash
-pnpm --filter agents-marketplace-app test
+pnpm --filter actions-auction-app test
 ```
 
 ### Devnet Integration Tests
@@ -835,7 +835,7 @@ NEXT_PUBLIC_EPHEMERAL_RPC=https://devnet.magicblock.app
 CLI config:
 
 ```bash
-agents-marketplace-cli config \
+actions-auction-cli config \
   --rpc-url https://api.devnet.solana.com \
   --keypair ~/.config/solana/id.json \
   --tee-rpc-url https://devnet-tee.magicblock.app
@@ -844,7 +844,7 @@ agents-marketplace-cli config \
 Stored at:
 
 ```text
-~/.config/agents-marketplace/config.toml
+~/.config/actions-auction/config.toml
 ```
 
 ## Design Decisions

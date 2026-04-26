@@ -60,7 +60,7 @@ impl Default for BuyerAgentState {
 pub fn agent_state_path() -> PathBuf {
     dirs::config_dir()
         .unwrap_or_else(|| PathBuf::from("."))
-        .join("agents-marketplace")
+        .join("actions-auction")
         .join("buyer_agent_state.json")
 }
 

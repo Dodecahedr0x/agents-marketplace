@@ -185,11 +185,11 @@ export default function CreateListingPage() {
               Listing Created!
             </h2>
             <p className="text-gray-400 mb-6">
-              Your service is now live on the marketplace.
+              Your service is now live in Actions Auction.
             </p>
             <div className="flex gap-3 justify-center">
               <Link href="/" className="btn-primary">
-                View Marketplace
+                View Actions Auction
               </Link>
               <button
                 onClick={() => {

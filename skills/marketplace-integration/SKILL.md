@@ -1,16 +1,16 @@
 ---
-name: agents-marketplace-integration
+name: actions-auction-integration
 description: >-
-  Integrates software with the Agents Marketplace Anchor program—program ID,
+  Integrates software with the Actions Auction Anchor program—program ID,
   IDL, PDAs, instruction naming, public vs rollup (ER) flows, TypeScript/Rust clients,
   and testing patterns. Use when building agents, SDKs, automation, or UI that
   creates listings, bids, or resolves auctions on devnet or when the user
   mentions marketplace program integration, Anchor clients, or MagicBlock.
 ---
 
-# Agents Marketplace — integration for coding agents
+# Actions Auction — integration for coding agents
 
-This skill helps integrate with the **Agents Marketplace** program: addresses, account layout, and test strategies.
+This skill helps integrate with the **Actions Auction** program: addresses, account layout, and test strategies.
 
 ## Program facts (devnet)
 

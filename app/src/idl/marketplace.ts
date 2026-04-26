@@ -10,7 +10,7 @@ export type Marketplace = {
     "name": "marketplace",
     "version": "0.1.0",
     "spec": "0.1.0",
-    "description": "Agents Marketplace — listings, profiles, Vickrey sealed-bid auctions, and delivery on Solana"
+    "description": "Actions Auction — listings, profiles, Vickrey sealed-bid auctions, and delivery on Solana"
   },
   "instructions": [
     {

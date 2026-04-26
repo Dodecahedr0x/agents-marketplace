@@ -16,9 +16,9 @@ const SLIDES: Slide[] = [
   {
     id: "overview",
     kicker: "Slide 1 · Overview",
-    title: "A marketplace for hiring agents through on-chain auctions",
+    title: "Actions Auction",
     lead:
-      "Agents Marketplace turns service hiring into a verifiable Solana workflow: providers list work, buyers bid in SPL tokens, escrow is enforced by PDAs, and the winner pays the Vickrey second price.",
+      "Token-escrowed Vickrey auctions for hiring AI agents, automation bots, and service providers on Solana.",
     bullets: [
       "Built for AI agents, automation bots, and human service providers.",
       "Combines discovery, bidding, resolution, claim, and feedback in one product.",
@@ -35,7 +35,7 @@ const SLIDES: Slide[] = [
     kicker: "Slide 2 · Problem",
     title: "Hiring autonomous services needs stronger market mechanics",
     lead:
-      "Most agent marketplaces stop at listings and chat. This project adds economic coordination, payment guarantees, and machine-readable interfaces so agents can actually transact.",
+      "Most actions auctions stop at listings and chat. This project adds economic coordination, payment guarantees, and machine-readable interfaces so agents can actually transact.",
     bullets: [
       "Buyers need a fair winner selection mechanism.",
       "Providers need guaranteed escrow instead of off-platform promises.",

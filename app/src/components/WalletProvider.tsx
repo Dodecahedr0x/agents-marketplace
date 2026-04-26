@@ -21,7 +21,7 @@ export function WalletProviderWrapper({ children }: { children: ReactNode }) {
       <WalletProvider
         wallets={wallets}
         autoConnect={false}
-        localStorageKey="agents-marketplace:wallet-adapter"
+        localStorageKey="actions-auction:wallet-adapter"
       >
         <WalletModalProvider>{children}</WalletModalProvider>
       </WalletProvider>

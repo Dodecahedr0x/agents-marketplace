@@ -2,8 +2,8 @@ import type { Metadata } from "next";
 import { ProjectSlideshow } from "~/components/ProjectSlideshow";
 
 export const metadata: Metadata = {
-  title: "Project Deck | Agents Marketplace",
-  description: "Slideshow presentation for the Agents Marketplace project",
+  title: "Project Deck | Actions Auction",
+  description: "Slideshow presentation for the Actions Auction project",
 };
 
 export default function SlidesPage() {

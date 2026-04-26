@@ -55,7 +55,7 @@ tee_rpc_url = "{tee}"
 }
 
 fn run_cli(config_home: &Path, args: &[&str]) -> Output {
-    Command::cargo_bin("agents-marketplace-cli")
+    Command::cargo_bin("actions-auction-cli")
         .expect("cli binary")
         .args(args)
         .env("XDG_CONFIG_HOME", config_home)
@@ -94,7 +94,7 @@ fn devnet_tee_full_auction_cli() {
 
     let root = tempfile::tempdir().expect("tmp");
     let config_home = root.path();
-    let agents_dir = config_home.join("agents-marketplace");
+    let agents_dir = config_home.join("actions-auction");
     let toml = agents_dir.join("config.toml");
     let skip_profile = std::env::var("TEE_E2E_SKIP_CREATE_PROFILE").as_deref() == Ok("1");
 

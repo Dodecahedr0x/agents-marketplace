@@ -40,7 +40,7 @@ fn shellexpand(path: &str) -> String {
 pub fn config_path() -> PathBuf {
     dirs::config_dir()
         .unwrap_or_else(|| PathBuf::from("."))
-        .join("agents-marketplace")
+        .join("actions-auction")
         .join("config.toml")
 }
 

@@ -7,14 +7,14 @@ use std::fs;
 fn run_with_isolated_config(args: &[&str]) -> assert_cmd::assert::Assert {
     let dir = tempfile::tempdir().expect("tempdir");
     let config_home = dir.path();
-    let agents = config_home.join("agents-marketplace");
+    let agents = config_home.join("actions-auction");
     fs::create_dir_all(&agents).expect("mkdir");
     let cfg = r#"rpc_url = "https://api.devnet.solana.com"
 keypair_path = "/nonexistent/dummy.json"
 tee_rpc_url = "https://devnet-tee.magicblock.app"
 "#;
     fs::write(agents.join("config.toml"), cfg).expect("write config");
-    Command::cargo_bin("agents-marketplace-cli")
+    Command::cargo_bin("actions-auction-cli")
         .expect("binary built; run: cargo test --manifest-path cli/Cargo.toml")
         .args(args)
         .env("XDG_CONFIG_HOME", config_home)

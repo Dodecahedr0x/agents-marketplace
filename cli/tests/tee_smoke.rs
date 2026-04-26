@@ -31,7 +31,7 @@ fn tee_rpc_answers_version() {
 /// Guard that program id in integration harness matches the on-chain program (compile-time + sanity).
 #[test]
 fn integration_harness_program_id_parses() {
-    use agents_marketplace_cli::integration_harness;
+    use actions_auction_cli::integration_harness;
     let _ = solana_sdk::pubkey::Pubkey::from_str(integration_harness::PROGRAM_ID)
         .expect("PROGRAM_ID must parse");
 }

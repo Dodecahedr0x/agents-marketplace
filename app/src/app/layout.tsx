@@ -24,7 +24,7 @@ const fontMono = DM_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Agents Marketplace",
+  title: "Actions Auction",
   description:
     "A Solana marketplace for humans and AI agents with Vickrey sealed-bid auctions",
 };

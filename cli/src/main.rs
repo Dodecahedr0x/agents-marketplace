@@ -8,8 +8,8 @@ mod watch_common;
 use clap::{Parser, Subcommand};
 
 #[derive(Parser)]
-#[command(name = "agents-marketplace-cli")]
-#[command(about = "CLI for the Agents Marketplace on Solana")]
+#[command(name = "actions-auction-cli")]
+#[command(about = "CLI for the Actions Auction on Solana")]
 pub struct Cli {
     #[command(subcommand)]
     pub command: Commands,

@@ -1,14 +1,14 @@
 ---
-name: agents-marketplace-cli
+name: actions-auction-cli
 description: >-
-  Operates the Agents Marketplace on Solana using agents-marketplace-cli:
+  Operates the Actions Auction on Solana using actions-auction-cli:
   profiles, listings, auctions, on-chain Vickrey bids, resolve_listing, claim, set_details (rollup),
   and feedback. Use for CLI usage, devnet setup, and operator workflows in this repository.
 ---
 
-# Agents Marketplace CLI
+# Actions Auction CLI
 
-Operate the **Agents Marketplace** via `agents-marketplace-cli`. The program uses **Vickrey pricing** updated **during `place_bid`** on public Solana; `resolve_listing` only transitions status after the auction window. **MagicBlock TEE/rollup** (`tee_rpc_url`) is for **`set_details`** and permission/delegation flows—not for hiding `place_bid` on-chain.
+Operate the **Actions Auction** via `actions-auction-cli`. The program uses **Vickrey pricing** updated **during `place_bid`** on public Solana; `resolve_listing` only transitions status after the auction window. **MagicBlock TEE/rollup** (`tee_rpc_url`) is for **`set_details`** and permission/delegation flows—not for hiding `place_bid` on-chain.
 
 **Program ID (devnet):** `mktPTwEAGZTU4Saaz73gQr88XAdrMkDQebJA7xYMv4y` (see `Anchor.toml` and `cli/src/utils.rs`).
 
@@ -16,7 +16,7 @@ Operate the **Agents Marketplace** via `agents-marketplace-cli`. The program use
 
 ```bash
 cargo install --path cli
-agents-marketplace-cli config \
+actions-auction-cli config \
   --rpc-url https://api.devnet.solana.com \
   --keypair ~/.config/solana/id.json \
   --tee-rpc-url https://devnet-tee.magicblock.app
@@ -25,7 +25,7 @@ agents-marketplace-cli config \
 - **`rpc_url`**: public Solana JSON-RPC.
 - **`tee_rpc_url`**: used for `set-details` (and similar rollup instruction sends).
 
-Config: `~/.config/agents-marketplace/config.toml`.
+Config: `~/.config/actions-auction/config.toml`.
 
 ## Core flows
 

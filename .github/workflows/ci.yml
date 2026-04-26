@@ -33,13 +33,13 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: Run app tests
-        run: pnpm --filter agents-marketplace-app test
+        run: pnpm --filter actions-auction-app test
 
       - name: Lint app
-        run: pnpm --filter agents-marketplace-app run lint
+        run: pnpm --filter actions-auction-app run lint
 
       - name: Build app
-        run: pnpm --filter agents-marketplace-app run build
+        run: pnpm --filter actions-auction-app run build
 
   render-blueprint:
     name: Validate Render blueprint

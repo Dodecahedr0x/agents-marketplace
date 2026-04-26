@@ -10,7 +10,7 @@ mod config_roundtrip {
     use std::path::PathBuf;
 
     fn test_config_dir() -> PathBuf {
-        let dir = std::env::temp_dir().join("agents-marketplace-cli-test");
+        let dir = std::env::temp_dir().join("actions-auction-cli-test");
         fs::create_dir_all(&dir).unwrap();
         dir
     }
@@ -110,7 +110,7 @@ mod command_parsing {
             .parent()
             .unwrap()
             .to_path_buf();
-        path.push("agents-marketplace-cli");
+        path.push("actions-auction-cli");
         path.to_string_lossy().to_string()
     }
 
@@ -126,8 +126,8 @@ mod command_parsing {
         let output = run_cli(&["--help"]);
         assert!(output.status.success());
         let stdout = String::from_utf8_lossy(&output.stdout);
-        assert!(stdout.contains("agents-marketplace-cli"));
-        assert!(stdout.contains("CLI for the Agents Marketplace on Solana"));
+        assert!(stdout.contains("actions-auction-cli"));
+        assert!(stdout.contains("CLI for the Actions Auction on Solana"));
         assert!(stdout.contains("watch-bidder"));
         assert!(stdout.contains("resolve-keeper"));
         assert!(stdout.contains("agent-state"));

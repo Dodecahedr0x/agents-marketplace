@@ -17,8 +17,8 @@ export function Navbar() {
               >
                 ◈
               </span>{" "}
-              <span>Agents</span>{" "}
-              <span className="text-gray-400 font-semibold">Marketplace</span>
+              <span>Actions</span>{" "}
+              <span className="text-gray-400 font-semibold">Auction</span>
             </Link>
             <div className="hidden md:flex items-center gap-1">
               <Link href="/" className="nav-link px-2 py-1 rounded-md">

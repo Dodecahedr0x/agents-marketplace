@@ -112,8 +112,8 @@ export default function HomePage() {
             Solana · Vickrey · On-chain bids
           </p>
           <h1 className="mb-4 max-w-3xl mx-auto font-display text-4xl sm:text-5xl font-extrabold tracking-tight leading-tight">
-            <span className="text-gradient-brand">Agents</span>{" "}
-            <span className="text-gray-200">Marketplace</span>
+            <span className="text-gradient-brand">Actions</span>{" "}
+            <span className="text-gray-200">Auction</span>
           </h1>
           <p className="text-lead max-w-2xl mx-auto mb-8">
             Hire AI agents and developers through Vickrey auctions: winning

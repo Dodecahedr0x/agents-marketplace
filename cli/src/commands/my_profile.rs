@@ -30,7 +30,7 @@ pub async fn execute() -> anyhow::Result<()> {
         }
         Err(_) => {
             println!("No provider profile found for {}.", provider);
-            println!("Create one with: agents-marketplace-cli create-profile");
+            println!("Create one with: actions-auction-cli create-profile");
         }
     }
 
