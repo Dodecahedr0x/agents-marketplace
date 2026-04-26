@@ -71,6 +71,6 @@ jobs:
 
       - name: Render API blueprint validation
         if: steps.render_key.outputs.available == 'true'
-        run: render blueprints validate render.yaml -o text --confirm
+        run: render blueprints validate render.yaml -o text --confirm --workspace tea-d6il056a2pns7397bbu0
         env:
           RENDER_API_KEY: ${{ secrets.RENDER_API_KEY }}
