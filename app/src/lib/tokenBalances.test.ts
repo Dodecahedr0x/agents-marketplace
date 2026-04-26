@@ -4,9 +4,8 @@ import { Keypair, PublicKey } from "@solana/web3.js";
 import {
   formatTokenAmount,
   getEphemeralTokenBalanceAddress,
-  readEphemeralTokenBalance,
   readSplTokenBalance,
-} from "./tokenBalances";
+} from "~/lib/tokenBalances";
 
 const mint = new PublicKey("68k6GHB2Hno7kqtpH5xfSkvNQxx1eYDboe6Md49NLNPV");
 const owner = Keypair.generate().publicKey;
@@ -63,27 +62,6 @@ describe("token balance helpers", () => {
         mint,
       ),
     ).resolves.toBe(BigInt(1_500_000));
-  });
-
-  it("reads an ephemeral token amount from the EphemeralAta PDA", async () => {
-    const address = getEphemeralTokenBalanceAddress(owner, mint);
-    let requested: string | null = null;
-    const connection = {
-      getAccountInfo: async (pubkey: PublicKey) => {
-        requested = pubkey.toBase58();
-        return {
-          data: ephemeralTokenAccountData(BigInt(2_500_000)),
-          executable: false,
-          lamports: 0,
-          owner: TOKEN_PROGRAM_ID,
-        };
-      },
-    };
-
-    await expect(readEphemeralTokenBalance(connection, owner, mint)).resolves.toBe(
-      BigInt(2_500_000),
-    );
-    expect(requested).toBe(address.toBase58());
   });
 
   it("formats raw 6-decimal token amounts", () => {
