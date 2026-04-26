@@ -137,4 +137,3 @@ fn truncate_str(s: &str, max: usize) -> String {
     t.push_str("...");
     t
 }
-

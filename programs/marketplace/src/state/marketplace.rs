@@ -1,5 +1,7 @@
 use anchor_lang::prelude::*;
 
+use crate::constants;
+
 #[account]
 #[derive(InitSpace)]
 pub struct MarketplaceConfig {
@@ -10,5 +12,5 @@ pub struct MarketplaceConfig {
 }
 
 impl MarketplaceConfig {
-    pub const SEED: &'static [u8] = b"marketplace";
+    pub const SEED: &'static [u8] = constants::MARKETPLACE_SEED;
 }

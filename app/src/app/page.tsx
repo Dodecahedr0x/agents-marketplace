@@ -10,6 +10,8 @@ import type {
 } from "~/lib/fetchListings";
 import { Navbar } from "~/components/Navbar";
 import { ListingCard } from "~/components/ListingCard";
+import { isOngoingChainListingStatus } from "~/lib/listingStateTime";
+import { useEphemeralConnection } from "~/hooks/useEphemeralConnection";
 
 const CATEGORIES = [
   "All",
@@ -22,9 +24,11 @@ const CATEGORIES = [
 ];
 
 export default function HomePage() {
-  const { connection } = useConnection();
+  const connection = useEphemeralConnection();
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState("All");
+  /** Default: only Active, AuctionOpen, AwaitingDelivery. */
+  const [statusScope, setStatusScope] = useState<"ongoing" | "all">("ongoing");
   const [marketplace, setMarketplace] = useState<MarketplaceAccount | null>(
     null,
   );
@@ -67,13 +71,30 @@ export default function HomePage() {
     setRefetchId((n) => n + 1);
   }, []);
 
-  const filtered = listings.filter((l) => {
+  const refetchListings = useCallback(() => {
+    setRefetchId((n) => n + 1);
+  }, []);
+
+  const matchesSearchAndCategory = (l: MarketplaceListing) => {
     const matchesSearch =
       l.title.toLowerCase().includes(search.toLowerCase()) ||
       l.description.toLowerCase().includes(search.toLowerCase());
     const matchesCategory = category === "All" || l.category === category;
     return matchesSearch && matchesCategory;
-  });
+  };
+
+  const matchingSearchCategory = listings.filter(matchesSearchAndCategory);
+  const filtered =
+    statusScope === "all"
+      ? matchingSearchCategory
+      : matchingSearchCategory.filter((l) =>
+          isOngoingChainListingStatus(l.status),
+        );
+
+  const suggestAllStatusesHint =
+    statusScope === "ongoing" &&
+    filtered.length === 0 &&
+    matchingSearchCategory.length > 0;
 
   return (
     <div className="min-h-screen">
@@ -152,6 +173,34 @@ export default function HomePage() {
             ))}
           </div>
         </div>
+        <div className="flex flex-wrap items-center gap-2 mb-2">
+          <span className="text-xs font-medium text-gray-500 uppercase tracking-wide">
+            Auctions
+          </span>
+          <button
+            type="button"
+            onClick={() => setStatusScope("ongoing")}
+            className={
+              statusScope === "ongoing"
+                ? "filter-chip filter-chip-active"
+                : "filter-chip"
+            }
+            title="Active, auction open, or awaiting delivery"
+          >
+            Ongoing
+          </button>
+          <button
+            type="button"
+            onClick={() => setStatusScope("all")}
+            className={
+              statusScope === "all"
+                ? "filter-chip filter-chip-active"
+                : "filter-chip"
+            }
+          >
+            All statuses
+          </button>
+        </div>
 
         {loadState === "loading" ? (
           <div className="text-center py-20">
@@ -180,16 +229,28 @@ export default function HomePage() {
             </p>
           </div>
         ) : filtered.length === 0 ? (
-          <div className="text-center py-20">
+          <div className="text-center py-20 space-y-2">
             <p className="text-gray-500 text-lg">No listings found</p>
-            <p className="text-gray-600 text-sm mt-1">
-              Try adjusting your search or filters
-            </p>
+            {suggestAllStatusesHint ? (
+              <p className="text-gray-600 text-sm max-w-md mx-auto">
+                No active, open, or in-delivery listings match. Choose &quot;All
+                statuses&quot; to include resolving, completed, and cancelled
+                auctions.
+              </p>
+            ) : (
+              <p className="text-gray-600 text-sm mt-1">
+                Try adjusting your search or filters
+              </p>
+            )}
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 stagger-children">
             {filtered.map((listing) => (
-              <ListingCard key={listing.listingId} {...listing} />
+              <ListingCard
+                key={listing.listingId}
+                {...listing}
+                onChainUpdate={refetchListings}
+              />
             ))}
           </div>
         )}

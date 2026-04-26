@@ -9,7 +9,7 @@ use std::path::PathBuf;
 use std::str::FromStr;
 
 /// Must match `declare_id!` in `programs/marketplace` and `[programs.devnet]` in `Anchor.toml`.
-pub const PROGRAM_ID: &str = "mktbAjZFEYv74JWNkrtetfDWRSCftriTxstGUPHfvD3";
+pub const PROGRAM_ID: &str = "mktPTwEAGZTU4Saaz73gQr88XAdrMkDQebJA7xYMv4y";
 
 #[derive(serde::Serialize, serde::Deserialize, Debug, Clone)]
 pub struct CliConfig {
@@ -87,7 +87,10 @@ pub fn tee_rpc_url_for_config(config: &CliConfig) -> &str {
 }
 
 pub fn get_tee_rpc_client(config: &CliConfig) -> RpcClient {
-    RpcClient::new_with_commitment(tee_rpc_url_for_config(config), CommitmentConfig::confirmed())
+    RpcClient::new_with_commitment(
+        tee_rpc_url_for_config(config),
+        CommitmentConfig::confirmed(),
+    )
 }
 
 pub fn program_id() -> Pubkey {
@@ -95,7 +98,7 @@ pub fn program_id() -> Pubkey {
 }
 
 /// When the listing auction ends: `auction_start + auction_duration`.
-pub fn listing_auction_end(l: &marketplace::state::ServiceListing) -> i64 {
+pub fn listing_auction_end(l: &marketplace::state::ListingState) -> i64 {
     l.auction_start.saturating_add(l.auction_duration)
 }
 
@@ -105,7 +108,6 @@ pub fn fetch_winning_bidder(
     winning_bid: &Pubkey,
 ) -> anyhow::Result<solana_sdk::pubkey::Pubkey> {
     let data = client.get_account_data(winning_bid)?;
-    let bid: marketplace::state::SealedBid =
-        AccountDeserialize::try_deserialize(&mut &data[..])?;
+    let bid: marketplace::state::SealedBid = AccountDeserialize::try_deserialize(&mut &data[..])?;
     Ok(bid.bidder)
 }

@@ -27,7 +27,10 @@ export function Navbar() {
               <Link href="/create" className="nav-link px-2 py-1 rounded-md">
                 List Service
               </Link>
-              <Link href="/my-listings" className="nav-link px-2 py-1 rounded-md">
+              <Link
+                href="/my-listings"
+                className="nav-link px-2 py-1 rounded-md"
+              >
                 My Listings
               </Link>
               <Link href="/my-bids" className="nav-link px-2 py-1 rounded-md">

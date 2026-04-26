@@ -5,8 +5,8 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use anchor_lang::AccountDeserialize;
 use clap::Args;
+use marketplace::state::ListingState;
 use marketplace::state::ListingStatus;
-use marketplace::state::ServiceListing;
 use solana_sdk::pubkey::Pubkey;
 
 use crate::commands::resolve_listing::send_resolve_listing_transaction;
@@ -36,7 +36,10 @@ pub struct ResolveKeeperArgs {
 fn scan(
     program_id: &Pubkey,
     rpc: &solana_client::rpc_client::RpcClient,
-) -> anyhow::Result<(marketplace::state::MarketplaceConfig, Vec<(u64, ServiceListing)>)> {
+) -> anyhow::Result<(
+    marketplace::state::MarketplaceConfig,
+    Vec<(u64, ListingState)>,
+)> {
     let (marketplace_pda, _) = Pubkey::find_program_address(&[b"marketplace"], program_id);
     let mkt_data = rpc.get_account_data(&marketplace_pda)?;
     let mkt: marketplace::state::MarketplaceConfig =
@@ -44,11 +47,12 @@ fn scan(
     let mut due = Vec::new();
     let now = now_ts();
     for i in 0..mkt.listing_count {
-        let (listing_pda, _) = Pubkey::find_program_address(&[b"listing", &i.to_le_bytes()], program_id);
+        let (listing_pda, _) =
+            Pubkey::find_program_address(&[b"listing", &i.to_le_bytes()], program_id);
         let Ok(data) = rpc.get_account_data(&listing_pda) else {
             continue;
         };
-        let Ok(listing) = ServiceListing::try_deserialize(&mut &data[..]) else {
+        let Ok(listing) = ListingState::try_deserialize(&mut &data[..]) else {
             continue;
         };
         let auction_end = utils::listing_auction_end(&listing);

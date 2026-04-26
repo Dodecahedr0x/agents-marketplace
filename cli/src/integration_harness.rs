@@ -1,5 +1,5 @@
 //! On-chain helpers for tests: `delegate` (MagicBlock) — not exposed as a CLI subcommand.
-//! `create_listing` already creates the listing’s permission; no separate
+//! `create_listing` creates permission on the **listing metadata** PDA; no separate
 //! `create_auction_permission` instruction exists in the current program.
 //!
 //! Uses public devnet RPC. Rollup-only instructions use
@@ -7,8 +7,8 @@
 
 use anchor_lang::{InstructionData, ToAccountMetas};
 use ephemeral_rollups_sdk::delegate_args::DelegateAccounts;
+use marketplace::state::ListingAuctionPrivate;
 use marketplace::state::SealedBid;
-use marketplace::state::ServiceListing;
 use solana_client::rpc_client::RpcClient;
 use solana_sdk::commitment_config::CommitmentConfig;
 use solana_sdk::instruction::Instruction;
@@ -17,8 +17,7 @@ use solana_sdk::signature::{Keypair, Signature, Signer};
 use solana_sdk::transaction::Transaction;
 use std::str::FromStr;
 
-/// Program id (devnet) — must match `programs/marketplace` and `Anchor.toml`.
-pub const PROGRAM_ID: &str = "mktbAjZFEYv74JWNkrtetfDWRSCftriTxstGUPHfvD3";
+use crate::utils::PROGRAM_ID;
 
 fn program_id() -> Pubkey {
     Pubkey::from_str(PROGRAM_ID).unwrap()
@@ -29,10 +28,10 @@ pub fn rpc_client_public(url: &str) -> RpcClient {
     RpcClient::new_with_commitment(url, CommitmentConfig::confirmed())
 }
 
-/// Listing PDA seeds for `delegate` (order matches on-chain PDA).
-pub fn listing_delegate_seeds(listing_id: u64) -> Vec<Vec<u8>> {
+/// Listing **auction private** PDA seeds for `delegate` (Vickrey fields; permissioned).
+pub fn listing_auction_private_delegate_seeds(listing_id: u64) -> Vec<Vec<u8>> {
     vec![
-        ServiceListing::SEED.to_vec(),
+        ListingAuctionPrivate::SEED.to_vec(),
         listing_id.to_le_bytes().to_vec(),
     ]
 }
@@ -46,7 +45,7 @@ pub fn bid_delegate_seeds(bidder: &Pubkey, nonce: u64) -> Vec<Vec<u8>> {
     ]
 }
 
-/// Delegate the listing account to the rollup (payer signs).
+/// Delegate the **auction private** account to the rollup (payer signs).
 pub fn delegate_listing(
     client: &RpcClient,
     payer: &Keypair,
@@ -55,16 +54,12 @@ pub fn delegate_listing(
     delegate_pda(
         client,
         payer,
-        &listing_delegate_seeds(listing_id),
+        &listing_auction_private_delegate_seeds(listing_id),
     )
 }
 
 /// Delegate the bid account to the rollup (bidder pays).
-pub fn delegate_bid(
-    client: &RpcClient,
-    bidder: &Keypair,
-    nonce: u64,
-) -> anyhow::Result<Signature> {
+pub fn delegate_bid(client: &RpcClient, bidder: &Keypair, nonce: u64) -> anyhow::Result<Signature> {
     let seeds = bid_delegate_seeds(&bidder.pubkey(), nonce);
     delegate_pda(client, bidder, &seeds)
 }
@@ -100,11 +95,6 @@ fn delegate_pda(
         .data(),
     };
     let recent = client.get_latest_blockhash()?;
-    let tx = Transaction::new_signed_with_payer(
-        &[ix],
-        Some(&payer.pubkey()),
-        &[payer],
-        recent,
-    );
+    let tx = Transaction::new_signed_with_payer(&[ix], Some(&payer.pubkey()), &[payer], recent);
     Ok(client.send_and_confirm_transaction(&tx)?)
 }

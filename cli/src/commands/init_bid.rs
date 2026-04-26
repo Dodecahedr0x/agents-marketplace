@@ -37,10 +37,8 @@ pub async fn execute(args: InitBidArgs) -> anyhow::Result<()> {
     let permission_program_id: Pubkey = "ACLseoPoyC3cBqoUtkbjZ4aDrkurZW86v19pXz2XQnp1"
         .parse()
         .unwrap();
-    let (permission_pda, _) = Pubkey::find_program_address(
-        &[b"permission:", bid_pda.as_ref()],
-        &permission_program_id,
-    );
+    let (permission_pda, _) =
+        Pubkey::find_program_address(&[b"permission:", bid_pda.as_ref()], &permission_program_id);
 
     let accounts = marketplace::accounts::InitBid {
         bid: bid_pda,
@@ -61,13 +59,17 @@ pub async fn execute(args: InitBidArgs) -> anyhow::Result<()> {
     };
 
     let recent_blockhash = client.get_latest_blockhash()?;
-    let tx = Transaction::new_signed_with_payer(&[ix], Some(&bidder), &[&keypair], recent_blockhash);
+    let tx =
+        Transaction::new_signed_with_payer(&[ix], Some(&bidder), &[&keypair], recent_blockhash);
 
     let sig = client.send_and_confirm_transaction(&tx)?;
     let prefund = rent(args.ephemeral_data_len);
     println!("Bid account initialized!");
     println!("  Nonce: {}", args.nonce);
-    println!("  Ephemeral data len: {} (prefunded {} lamports to bid PDA for ER rent)", args.ephemeral_data_len, prefund);
+    println!(
+        "  Ephemeral data len: {} (prefunded {} lamports to bid PDA for ER rent)",
+        args.ephemeral_data_len, prefund
+    );
     println!("  Bid PDA: {}", bid_pda);
     println!("  Permission: {}", permission_pda);
     println!("  Signature: {}", sig);

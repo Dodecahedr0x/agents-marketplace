@@ -22,24 +22,28 @@ pub async fn execute(args: ClaimArgs) -> anyhow::Result<()> {
 
     let payer = keypair.pubkey();
     let (marketplace_pda, _) = Pubkey::find_program_address(&[b"marketplace"], &program_id);
-    let (listing_pda, _) = Pubkey::find_program_address(
-        &[b"listing", &args.listing_id.to_le_bytes()],
+    let (listing_pda, _) =
+        Pubkey::find_program_address(&[b"listing", &args.listing_id.to_le_bytes()], &program_id);
+    let (listing_auction_private, _) = Pubkey::find_program_address(
+        &[b"listing-sec", &args.listing_id.to_le_bytes()],
         &program_id,
     );
 
     let listing_data = client.get_account_data(&listing_pda)?;
-    let listing: marketplace::state::ServiceListing =
+    let listing: marketplace::state::ListingState =
         anchor_lang::AccountDeserialize::try_deserialize(&mut &listing_data[..])?;
     let mint = listing.mint;
     let provider = listing.provider;
 
-    let escrow_vault = spl_associated_token_account::get_associated_token_address(&listing_pda, &mint);
+    let escrow_vault =
+        spl_associated_token_account::get_associated_token_address(&listing_pda, &mint);
     let provider_token_account =
         spl_associated_token_account::get_associated_token_address(&provider, &mint);
 
     let accounts = marketplace::accounts::Claim {
         marketplace: marketplace_pda,
         listing: listing_pda,
+        auction_private: listing_auction_private,
         escrow_vault,
         provider_token_account,
         mint,
@@ -57,7 +61,10 @@ pub async fn execute(args: ClaimArgs) -> anyhow::Result<()> {
     let tx = Transaction::new_signed_with_payer(&[ix], Some(&payer), &[&keypair], recent_blockhash);
 
     let sig = client.send_and_confirm_transaction(&tx)?;
-    println!("Claim executed for listing {} (funds to provider, fee to marketplace).", args.listing_id);
+    println!(
+        "Claim executed for listing {} (funds to provider, fee to marketplace).",
+        args.listing_id
+    );
     println!("  Signature: {}", sig);
 
     Ok(())

@@ -10,14 +10,11 @@ fn provider_can_cancel_active_listing() {
     let (mut svm, payer) = setup_svm();
     let usdc_mint = create_usdc_mint(&mut svm, &payer);
     init_marketplace_ix(&mut svm, &payer, 250).unwrap();
-    create_profile_ix(&mut svm, &payer).unwrap();
 
-    let (profile_pda, _) = provider_pda(&payer.pubkey());
     let (listing_pda, _) = listing_pda(0);
     create_listing_ix(
         &mut svm,
         &payer,
-        profile_pda,
         usdc_mint,
         0,
         marketplace::instructions::CreateListingArgs {
@@ -43,7 +40,7 @@ fn provider_can_cancel_active_listing() {
     send_tx(&mut svm, &payer, &[ix], &[]).unwrap();
 
     let account = svm.get_account(&listing_pda).unwrap();
-    let listing = decode_listing(&account.data);
+    let listing = decode_listing_state(&account.data);
     assert_eq!(listing.status, marketplace::state::ListingStatus::Cancelled);
 }
 
@@ -52,13 +49,10 @@ fn cannot_cancel_after_auction_started() {
     let (mut svm, payer) = setup_svm();
     let usdc_mint = create_usdc_mint(&mut svm, &payer);
     init_marketplace_ix(&mut svm, &payer, 250).unwrap();
-    create_profile_ix(&mut svm, &payer).unwrap();
-    let (profile_pda, _) = provider_pda(&payer.pubkey());
     let (listing_pda, _) = listing_pda(0);
     create_listing_ix(
         &mut svm,
         &payer,
-        profile_pda,
         usdc_mint,
         0,
         marketplace::instructions::CreateListingArgs {

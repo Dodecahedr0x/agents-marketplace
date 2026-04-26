@@ -29,26 +29,27 @@ pub async fn execute(args: CheckAuctionArgs) -> anyhow::Result<()> {
     let client = utils::get_rpc_client(&config);
     let program_id = utils::program_id();
 
-    let (listing_pda, _) = Pubkey::find_program_address(
-        &[b"listing", &args.listing_id.to_le_bytes()],
+    let (listing_pda, _) =
+        Pubkey::find_program_address(&[b"listing", &args.listing_id.to_le_bytes()], &program_id);
+    let (private_pda, _) = Pubkey::find_program_address(
+        &[b"listing-sec", &args.listing_id.to_le_bytes()],
         &program_id,
     );
 
     let listing_data = client.get_account_data(&listing_pda)?;
-    let listing: marketplace::state::ServiceListing =
+    let listing: marketplace::state::ListingState =
         anchor_lang::AccountDeserialize::try_deserialize(&mut &listing_data[..])?;
+    let private_data = client.get_account_data(&private_pda)?;
+    let private: marketplace::state::ListingAuctionPrivate =
+        anchor_lang::AccountDeserialize::try_deserialize(&mut &private_data[..])?;
 
     let self_key = utils::load_keypair(&config).ok().map(|k| k.pubkey());
     let now = now_ts();
-    let winning_bidder = listing
+    let winning_bidder = private
         .winning_bid
         .and_then(|wb| utils::fetch_winning_bidder(&client, &wb).ok());
-    let suggested = suggested_action::suggested_action(
-        &listing,
-        now,
-        self_key.as_ref(),
-        winning_bidder,
-    );
+    let suggested =
+        suggested_action::suggested_action(&listing, now, self_key.as_ref(), winning_bidder);
     let auction_end = utils::listing_auction_end(&listing);
 
     if args.json {
@@ -64,9 +65,9 @@ pub async fn execute(args: CheckAuctionArgs) -> anyhow::Result<()> {
             "auction_duration": listing.auction_duration,
             "auction_end": auction_end,
             "winning_bidder": winning_bidder.map(|w| w.to_string()),
-            "winning_bid": listing.winning_bid.map(|w| w.to_string()),
-            "winning_price_micro": listing.winning_price,
-            "second_highest_bid_micro": listing.second_highest_bid,
+            "winning_bid": private.winning_bid.map(|w| w.to_string()),
+            "winning_price_micro": private.winning_price,
+            "second_highest_bid_micro": private.second_highest_bid,
             "now": now,
             "self_pubkey": self_key.map(|k| k.to_string()),
             "suggested_action": suggested,
@@ -92,13 +93,13 @@ pub async fn execute(args: CheckAuctionArgs) -> anyhow::Result<()> {
     if let Some(wb) = winning_bidder {
         println!("  Winning bidder: {}", wb);
     }
-    if let Some(b) = listing.winning_bid {
+    if let Some(b) = private.winning_bid {
         println!("  Winning SealedBid: {}", b);
     }
     println!(
         "  Vickrey price (winning) / second-highest: {} / {} USDC",
-        listing.winning_price as f64 / 1_000_000.0,
-        listing.second_highest_bid as f64 / 1_000_000.0
+        private.winning_price as f64 / 1_000_000.0,
+        private.second_highest_bid as f64 / 1_000_000.0
     );
 
     Ok(())

@@ -29,12 +29,14 @@ pub async fn execute(args: PlaceBidArgs) -> anyhow::Result<()> {
     let bidder = keypair.pubkey();
     let (marketplace_pda, _) = Pubkey::find_program_address(&[b"marketplace"], &program_id);
 
-    let (listing_pda, _) = Pubkey::find_program_address(
-        &[b"listing", &args.listing_id.to_le_bytes()],
+    let (listing_pda, _) =
+        Pubkey::find_program_address(&[b"listing", &args.listing_id.to_le_bytes()], &program_id);
+    let (listing_auction_private, _) = Pubkey::find_program_address(
+        &[b"listing-sec", &args.listing_id.to_le_bytes()],
         &program_id,
     );
     let listing_data = client.get_account_data(&listing_pda)?;
-    let listing: marketplace::state::ServiceListing =
+    let listing: marketplace::state::ListingState =
         anchor_lang::AccountDeserialize::try_deserialize(&mut &listing_data[..])?;
     let mint = listing.mint;
 
@@ -44,13 +46,15 @@ pub async fn execute(args: PlaceBidArgs) -> anyhow::Result<()> {
     );
 
     let bidder_ata = spl_associated_token_account::get_associated_token_address(&bidder, &mint);
-    let escrow_ata = spl_associated_token_account::get_associated_token_address(&listing_pda, &mint);
+    let escrow_ata =
+        spl_associated_token_account::get_associated_token_address(&listing_pda, &mint);
 
     let amount_lamports = (args.amount * 1_000_000.0) as u64;
 
     let accounts = marketplace::accounts::PlaceBid {
         marketplace: marketplace_pda,
         listing: listing_pda,
+        auction_private: listing_auction_private,
         bid: bid_pda,
         bidder_token_account: bidder_ata,
         escrow_vault: escrow_ata,
@@ -63,11 +67,15 @@ pub async fn execute(args: PlaceBidArgs) -> anyhow::Result<()> {
     let ix = Instruction {
         program_id,
         accounts: accounts.to_account_metas(None),
-        data: marketplace::instruction::PlaceBid { amount: amount_lamports }.data(),
+        data: marketplace::instruction::PlaceBid {
+            amount: amount_lamports,
+        }
+        .data(),
     };
 
     let recent_blockhash = client.get_latest_blockhash()?;
-    let tx = Transaction::new_signed_with_payer(&[ix], Some(&bidder), &[&keypair], recent_blockhash);
+    let tx =
+        Transaction::new_signed_with_payer(&[ix], Some(&bidder), &[&keypair], recent_blockhash);
 
     let sig = client.send_and_confirm_transaction(&tx)?;
     println!("Bid placed on listing {} (on-chain).", args.listing_id);

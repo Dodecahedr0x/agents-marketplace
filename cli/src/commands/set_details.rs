@@ -47,25 +47,37 @@ pub async fn execute(args: SetDetailsArgs) -> anyhow::Result<()> {
     let signer = keypair.pubkey();
 
     let (marketplace_pda, _) = Pubkey::find_program_address(&[b"marketplace"], &program_id);
-    let (listing_pda, _) = Pubkey::find_program_address(
-        &[b"listing", &args.listing_id.to_le_bytes()],
+    let (listing_pda, _) =
+        Pubkey::find_program_address(&[b"listing", &args.listing_id.to_le_bytes()], &program_id);
+    let (auction_private_pda, _) = Pubkey::find_program_address(
+        &[b"listing-sec", &args.listing_id.to_le_bytes()],
         &program_id,
     );
     let listing_data = public_client.get_account_data(&listing_pda)?;
-    let listing: marketplace::state::ServiceListing =
+    let listing: marketplace::state::ListingState =
         anchor_lang::AccountDeserialize::try_deserialize(&mut &listing_data[..])?;
 
-    let bid_pk: Pubkey = match (&args.bid, listing.winning_bid) {
-        (Some(s), _) => s.parse()?,
-        (None, Some(b)) => b,
-        (None, None) => anyhow::bail!("Listing has no winning_bid; pass --bid (SealedBid pubkey)"),
+    let bid_pk: Pubkey = match &args.bid {
+        Some(s) => s.parse()?,
+        None => {
+            let auction_private_data = tee_client
+                .get_account_data(&auction_private_pda)
+                .or_else(|_| public_client.get_account_data(&auction_private_pda))?;
+            let auction_private: marketplace::state::ListingAuctionPrivate =
+                anchor_lang::AccountDeserialize::try_deserialize(&mut &auction_private_data[..])?;
+            auction_private.winning_bid.ok_or_else(|| {
+                anyhow::anyhow!("Listing has no winning bid; pass --bid (SealedBid pubkey)")
+            })?
+        }
     };
 
     let bid_data = public_client.get_account_data(&bid_pk)?;
     let bid: marketplace::state::SealedBid =
         anchor_lang::AccountDeserialize::try_deserialize(&mut &bid_data[..])?;
     if bid.bidder != signer && listing.provider != signer {
-        anyhow::bail!("Keypair must be the bid's bidder or the listing provider for this SealedBid");
+        anyhow::bail!(
+            "Keypair must be the bid's bidder or the listing provider for this SealedBid"
+        );
     }
 
     let (bid_details_pda, _) = Pubkey::find_program_address(
@@ -100,12 +112,8 @@ pub async fn execute(args: SetDetailsArgs) -> anyhow::Result<()> {
     let tee_rpc = utils::tee_rpc_url_for_config(&config);
     println!("Sending set_details via rollup at {} ...", tee_rpc);
     let recent_blockhash = tee_client.get_latest_blockhash()?;
-    let tx = Transaction::new_signed_with_payer(
-        &[ix],
-        Some(&signer),
-        &[&keypair],
-        recent_blockhash,
-    );
+    let tx =
+        Transaction::new_signed_with_payer(&[ix], Some(&signer), &[&keypair], recent_blockhash);
     let sig = tee_client.send_and_confirm_transaction(&tx)?;
     println!("set_details sent.");
     println!("  Signature: {}", sig);

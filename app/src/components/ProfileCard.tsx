@@ -2,7 +2,6 @@ interface ProfileCardProps {
   provider: string;
   totalScore: number;
   ratingCount: number;
-  servicesListed: number;
   servicesCompleted: number;
 }
 
@@ -10,7 +9,6 @@ export function ProfileCard({
   provider,
   totalScore,
   ratingCount,
-  servicesListed,
   servicesCompleted,
 }: ProfileCardProps) {
   const avgRating = ratingCount > 0 ? totalScore / ratingCount : 0;
@@ -48,10 +46,6 @@ export function ProfileCard({
               {avgRating.toFixed(1)} ({ratingCount})
             </span>
           </div>
-        </div>
-        <div className="flex items-center justify-between">
-          <span className="text-gray-400">Services Listed</span>
-          <span className="text-gray-300">{servicesListed}</span>
         </div>
         <div className="flex items-center justify-between">
           <span className="text-gray-400">Completed</span>

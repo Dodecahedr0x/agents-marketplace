@@ -55,21 +55,18 @@ pub async fn execute(args: ListServiceArgs) -> anyhow::Result<()> {
         anchor_lang::AccountDeserialize::try_deserialize(&mut &marketplace_data[..])?;
     let listing_id = marketplace.listing_count;
 
-    let (listing_pda, _) = Pubkey::find_program_address(
-        &[b"listing", &listing_id.to_le_bytes()],
-        &program_id,
-    );
-    let (profile_pda, _) =
-        Pubkey::find_program_address(&[b"provider", provider.as_ref()], &program_id);
-
+    let (listing_pda, _) =
+        Pubkey::find_program_address(&[b"listing", &listing_id.to_le_bytes()], &program_id);
+    let (listing_auction_private_pda, _) =
+        Pubkey::find_program_address(&[b"listing-sec", &listing_id.to_le_bytes()], &program_id);
     let min_bid_lamports = (args.min_bid * 1_000_000.0) as u64;
 
     let mint = Pubkey::from_str(&args.mint).map_err(|e| anyhow::anyhow!("Invalid --mint: {e}"))?;
     let escrow_vault =
         spl_associated_token_account::get_associated_token_address(&listing_pda, &mint);
     let permission_program: Pubkey = PERM_PROG.parse()?;
-    let (listing_permission, _) = Pubkey::find_program_address(
-        &[b"permission:", listing_pda.as_ref()],
+    let (private_permission, _) = Pubkey::find_program_address(
+        &[b"permission:", listing_auction_private_pda.as_ref()],
         &permission_program,
     );
 
@@ -95,11 +92,11 @@ pub async fn execute(args: ListServiceArgs) -> anyhow::Result<()> {
     let accounts = marketplace::accounts::CreateListing {
         marketplace: marketplace_pda,
         listing: listing_pda,
+        listing_auction_private: listing_auction_private_pda,
         escrow_vault,
-        profile: profile_pda,
         provider,
         mint,
-        listing_permission,
+        private_permission,
         permission_program,
         token_program: spl_token::id(),
         associated_token_program: spl_associated_token_account::ID,
@@ -113,7 +110,8 @@ pub async fn execute(args: ListServiceArgs) -> anyhow::Result<()> {
     };
 
     let recent_blockhash = client.get_latest_blockhash()?;
-    let tx = Transaction::new_signed_with_payer(&[ix], Some(&provider), &[&keypair], recent_blockhash);
+    let tx =
+        Transaction::new_signed_with_payer(&[ix], Some(&provider), &[&keypair], recent_blockhash);
 
     let sig = client.send_and_confirm_transaction(&tx)?;
     println!("Service listed!");

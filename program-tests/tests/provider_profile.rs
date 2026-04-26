@@ -17,5 +17,5 @@ fn creates_provider_profile_after_marketplace_init() {
         marketplace::state::ProviderProfile::try_deserialize(&mut &account.data[..]).unwrap();
     assert_eq!(profile.provider, to_program_pubkey(payer.pubkey()));
     assert_eq!(profile.total_score, 0);
-    assert_eq!(profile.services_listed, 0);
+    assert_eq!(profile.services_completed, 0);
 }

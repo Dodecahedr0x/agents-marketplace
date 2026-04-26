@@ -1,5 +1,7 @@
 use anchor_lang::prelude::*;
 
+use crate::constants;
+
 #[account]
 #[derive(InitSpace)]
 pub struct SealedBid {
@@ -13,5 +15,5 @@ pub struct SealedBid {
 }
 
 impl SealedBid {
-    pub const SEED: &'static [u8] = b"bid";
+    pub const SEED: &'static [u8] = constants::BID_SEED;
 }

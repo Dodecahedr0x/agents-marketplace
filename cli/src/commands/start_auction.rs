@@ -23,10 +23,8 @@ pub async fn execute(args: StartAuctionArgs) -> anyhow::Result<()> {
     let provider = keypair.pubkey();
     let (marketplace_pda, _) = Pubkey::find_program_address(&[b"marketplace"], &program_id);
 
-    let (listing_pda, _) = Pubkey::find_program_address(
-        &[b"listing", &args.listing_id.to_le_bytes()],
-        &program_id,
-    );
+    let (listing_pda, _) =
+        Pubkey::find_program_address(&[b"listing", &args.listing_id.to_le_bytes()], &program_id);
 
     let accounts = marketplace::accounts::StartAuction {
         marketplace: marketplace_pda,
@@ -41,7 +39,8 @@ pub async fn execute(args: StartAuctionArgs) -> anyhow::Result<()> {
     };
 
     let recent_blockhash = client.get_latest_blockhash()?;
-    let tx = Transaction::new_signed_with_payer(&[ix], Some(&provider), &[&keypair], recent_blockhash);
+    let tx =
+        Transaction::new_signed_with_payer(&[ix], Some(&provider), &[&keypair], recent_blockhash);
 
     let sig = client.send_and_confirm_transaction(&tx)?;
     println!("Auction started for listing {}!", args.listing_id);

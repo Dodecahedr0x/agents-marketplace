@@ -88,8 +88,7 @@ mod config_roundtrip {
 
         fs::write(&path, "this is not { valid toml !!!").unwrap();
 
-        let result: Result<CliConfig, _> =
-            toml::from_str(&fs::read_to_string(&path).unwrap());
+        let result: Result<CliConfig, _> = toml::from_str(&fs::read_to_string(&path).unwrap());
         assert!(result.is_err());
 
         fs::remove_file(&path).ok();

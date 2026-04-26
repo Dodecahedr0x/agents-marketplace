@@ -8,6 +8,11 @@ export function listingSeeds(id: BN): Buffer[] {
   return [Buffer.from("listing"), idBuf];
 }
 
+export function listingAuctionPrivateSeeds(id: BN): Buffer[] {
+  const idBuf = new BN(id).toArrayLike(Buffer, "le", 8);
+  return [Buffer.from("listing-sec"), idBuf];
+}
+
 export function bidSeeds(bidder: PublicKey, nonce: BN): Buffer[] {
   const nonceBuf = new BN(nonce).toArrayLike(Buffer, "le", 8);
   return [Buffer.from("bid"), bidder.toBuffer(), nonceBuf];
@@ -36,6 +41,13 @@ export function findProviderProfilePda(
 export function findListingPda(id: BN): [PublicKey, number] {
   return PublicKey.findProgramAddressSync(
     listingSeeds(id),
+    new PublicKey(MarketplaceIdl.address),
+  );
+}
+
+export function findListingAuctionPrivatePda(id: BN): [PublicKey, number] {
+  return PublicKey.findProgramAddressSync(
+    listingAuctionPrivateSeeds(id),
     new PublicKey(MarketplaceIdl.address),
   );
 }

@@ -6,8 +6,9 @@ use std::collections::{BTreeSet, HashMap};
 use anchor_lang::AccountDeserialize;
 use anyhow::Context;
 use clap::Args;
+use marketplace::state::ListingAuctionPrivate;
+use marketplace::state::ListingState;
 use marketplace::state::ListingStatus;
-use marketplace::state::ServiceListing;
 use solana_client::rpc_client::RpcClient;
 use solana_sdk::pubkey::Pubkey;
 use solana_sdk::signature::Signer;
@@ -19,8 +20,11 @@ use crate::agent_state;
 use crate::suggested_action::{self, action_audience, RESOLVE_DUE};
 use crate::utils;
 use crate::watch_common::{
-    json_line, maybe_emit_line, now_ts, should_emit, winning_bidder_for, WatchRoleFilter,
+    fetch_auction_private, json_line, maybe_emit_line, now_ts, should_emit, winning_bidder_for,
+    WatchRoleFilter,
 };
+
+type BidderSnapshot = (ListingState, ListingAuctionPrivate);
 
 /// Discover listing ids: explicit ids + state + scan winning-bid `bidder == self` + SealedBid `listing_id` from nonces.
 fn collect_watched_listing_ids(
@@ -34,17 +38,20 @@ fn collect_watched_listing_ids(
     let mut s: BTreeSet<u64> = state.merged_watched_listings(extra).into_iter().collect();
 
     for i in 0..mkt.listing_count {
-        let (listing_pda, _) = Pubkey::find_program_address(&[b"listing", &i.to_le_bytes()], program_id);
+        let (listing_pda, _) =
+            Pubkey::find_program_address(&[b"listing", &i.to_le_bytes()], program_id);
         let Ok(data) = rpc.get_account_data(&listing_pda) else {
             continue;
         };
-        let Ok(listing) = ServiceListing::try_deserialize(&mut &data[..]) else {
+        let Ok(listing) = ListingState::try_deserialize(&mut &data[..]) else {
             continue;
         };
-        if let Some(wb) = listing.winning_bid {
-            if let Ok(bidder) = utils::fetch_winning_bidder(rpc, &wb) {
-                if bidder == self_key {
-                    s.insert(listing.listing_id);
+        if let Some(priv_p) = fetch_auction_private(rpc, program_id, listing.listing_id) {
+            if let Some(wb) = priv_p.winning_bid {
+                if let Ok(bidder) = utils::fetch_winning_bidder(rpc, &wb) {
+                    if bidder == self_key {
+                        s.insert(listing.listing_id);
+                    }
                 }
             }
         }
@@ -103,7 +110,7 @@ pub async fn execute(args: WatchBidderArgs) -> anyhow::Result<()> {
     let poll_secs = args.poll_secs.max(1);
     let extra_ids = &args.listing_id;
 
-    let cache: Mutex<HashMap<u64, ServiceListing>> = Mutex::new(HashMap::new());
+    let cache: Mutex<HashMap<u64, BidderSnapshot>> = Mutex::new(HashMap::new());
     let resolve_latched: Mutex<HashMap<u64, bool>> = Mutex::new(HashMap::new());
 
     {
@@ -112,16 +119,10 @@ pub async fn execute(args: WatchBidderArgs) -> anyhow::Result<()> {
         let mkt_data = rpc0.get_account_data(&marketplace_pda)?;
         let mkt: marketplace::state::MarketplaceConfig =
             anchor_lang::AccountDeserialize::try_deserialize(&mut &mkt_data[..])?;
-        let ids: Vec<u64> = collect_watched_listing_ids(
-            &program_id,
-            self_key,
-            &state,
-            extra_ids,
-            &mkt,
-            &rpc0,
-        )
-        .into_iter()
-        .collect();
+        let ids: Vec<u64> =
+            collect_watched_listing_ids(&program_id, self_key, &state, extra_ids, &mkt, &rpc0)
+                .into_iter()
+                .collect();
         if ids.is_empty() {
             eprintln!("watch-bidder: no listing ids to watch. Add with `agent-state add-listing` after bidding, or `agent-state add-nonce`, or pass --listing-id. Wins are auto-detected.");
         }
@@ -132,11 +133,17 @@ pub async fn execute(args: WatchBidderArgs) -> anyhow::Result<()> {
             let Ok(data) = rpc0.get_account_data(&listing_pda) else {
                 continue;
             };
-            let Ok(listing) = ServiceListing::try_deserialize(&mut &data[..]) else {
+            let Ok(listing) = ListingState::try_deserialize(&mut &data[..]) else {
                 continue;
             };
-            cache.lock().await.insert(listing.listing_id, listing.clone());
-            let wb = winning_bidder_for(&rpc0, &listing);
+            let Some(priv_p) = fetch_auction_private(&rpc0, &program_id, *id) else {
+                continue;
+            };
+            cache
+                .lock()
+                .await
+                .insert(listing.listing_id, (listing.clone(), priv_p.clone()));
+            let wb = winning_bidder_for(&rpc0, priv_p.winning_bid);
             maybe_emit_line(
                 role,
                 &listing,
@@ -192,26 +199,32 @@ pub async fn execute(args: WatchBidderArgs) -> anyhow::Result<()> {
                     let Ok(data) = rpc.get_account_data(&listing_pda) else {
                         continue;
                     };
-                    let Ok(listing) = ServiceListing::try_deserialize(&mut &data[..]) else {
+                    let Ok(listing) = ListingState::try_deserialize(&mut &data[..]) else {
+                        continue;
+                    };
+                    let Some(priv_p) = fetch_auction_private(&rpc, &program_id, id) else {
                         continue;
                     };
 
                     let now = now_ts();
                     let mut guard = cache.lock().await;
                     let prev = guard.get(&listing.listing_id).cloned();
-                    guard.insert(listing.listing_id, listing.clone());
+                    guard.insert(
+                        listing.listing_id,
+                        (listing.clone(), priv_p.clone()),
+                    );
                     drop(guard);
 
-                    if let Some(ref p) = prev {
+                    if let Some((ref p_listing, ref p_priv)) = prev {
                         if !matches!(listing.status, ListingStatus::AuctionOpen) {
                             resolve_latched.lock().await.insert(listing.listing_id, false);
                         }
-                        if p.status != listing.status
-                            || p.winning_price != listing.winning_price
-                            || p.winning_bid != listing.winning_bid
-                            || p.bid_count != listing.bid_count
+                        if p_listing.status != listing.status
+                            || p_priv.winning_price != priv_p.winning_price
+                            || p_priv.winning_bid != priv_p.winning_bid
+                            || p_listing.bid_count != listing.bid_count
                         {
-                            let wb = winning_bidder_for(&rpc, &listing);
+                            let wb = winning_bidder_for(&rpc, priv_p.winning_bid);
                             maybe_emit_line(
                                 role,
                                 &listing,
@@ -220,7 +233,7 @@ pub async fn execute(args: WatchBidderArgs) -> anyhow::Result<()> {
                                 wb,
                                 "listing_transition",
                                 serde_json::json!({
-                                    "from_status": format!("{:?}", p.status),
+                                    "from_status": format!("{:?}", p_listing.status),
                                     "to_status": format!("{:?}", listing.status),
                                     "winning_bidder": wb.map(|w| w.to_string()),
                                     "scope": "watch-bidder",
@@ -228,7 +241,7 @@ pub async fn execute(args: WatchBidderArgs) -> anyhow::Result<()> {
                             );
                         }
                     } else {
-                        let wb = winning_bidder_for(&rpc, &listing);
+                        let wb = winning_bidder_for(&rpc, priv_p.winning_bid);
                         maybe_emit_line(
                             role,
                             &listing,
@@ -240,7 +253,7 @@ pub async fn execute(args: WatchBidderArgs) -> anyhow::Result<()> {
                         );
                     }
 
-                    let wb = winning_bidder_for(&rpc, &listing);
+                    let wb = winning_bidder_for(&rpc, priv_p.winning_bid);
                     let a = suggested_action::suggested_action(&listing, now, Some(&self_key), wb);
                     if a == RESOLVE_DUE {
                         let mut lat = resolve_latched.lock().await;

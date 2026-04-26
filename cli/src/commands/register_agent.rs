@@ -33,12 +33,8 @@ pub async fn execute(args: RegisterAgentArgs) -> anyhow::Result<()> {
     let create_ix = mpl_core_create_v2_ix(&asset, &payer, &display, &args.registration_uri);
 
     let (identity_pda, _bump) = find_agent_identity_pda(&asset_pk);
-    let register_ix = register_identity_v1_ix(
-        identity_pda,
-        asset_pk,
-        payer,
-        &args.registration_uri,
-    );
+    let register_ix =
+        register_identity_v1_ix(identity_pda, asset_pk, payer, &args.registration_uri);
 
     let recent_blockhash = client.get_latest_blockhash()?;
     let tx = Transaction::new_signed_with_payer(

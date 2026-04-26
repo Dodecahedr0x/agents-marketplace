@@ -12,7 +12,9 @@ import "@solana/wallet-adapter-react-ui/styles.css";
 import { DEVNET_RPC } from "~/lib/rpc";
 
 export function WalletProviderWrapper({ children }: { children: ReactNode }) {
-  const [wallets] = useState<WalletAdapter[]>(() => [new PhantomWalletAdapter()]);
+  const [wallets] = useState<WalletAdapter[]>(() => [
+    new PhantomWalletAdapter(),
+  ]);
 
   return (
     <ConnectionProvider endpoint={DEVNET_RPC}>

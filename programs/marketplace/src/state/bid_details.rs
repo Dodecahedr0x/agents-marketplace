@@ -1,5 +1,6 @@
 use anchor_lang::prelude::*;
 
+use crate::constants;
 use crate::errors::MarketplaceError;
 
 #[account]
@@ -10,7 +11,7 @@ pub struct BidDetails {
 }
 
 impl BidDetails {
-    pub const SEED: &'static [u8] = b"bid-details";
+    pub const SEED: &'static [u8] = constants::BID_DETAILS_SEED;
 
     pub const fn min_ephemeral_data_len() -> u32 {
         8

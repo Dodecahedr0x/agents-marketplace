@@ -2,118 +2,141 @@
 
 import { useConnection, useWallet } from "@solana/wallet-adapter-react";
 import {
-  createAssociatedTokenAccountIdempotentInstruction,
-  createInitializeMint2Instruction,
-  createMintToInstruction,
+  delegateSpl,
+  deriveShuttleEphemeralAta,
+  deriveShuttleWalletAta,
+} from "~/lib/ephemeralRollupSdk";
+import {
   getAssociatedTokenAddressSync,
   getMinimumBalanceForRentExemptMint,
-  MINT_SIZE,
-  TOKEN_PROGRAM_ID,
 } from "@solana/spl-token";
-import {
-  SystemProgram,
-  Transaction,
-  type TransactionInstruction,
-} from "@solana/web3.js";
+import { Transaction } from "@solana/web3.js";
 import { useState } from "react";
 import {
   DEV_TEST_MINT_AUTHORITY_KEYPAIR,
   DEV_TEST_MINT_DECIMALS,
   DEV_TEST_MINT_KEYPAIR,
   DEV_TEST_MINT_PER_CLICK_RAW,
+  DEV_TEST_MINT_SHUTTLE_ID,
 } from "~/lib/dev-test-mint";
+import { buildMintTestTokenTransactionSteps } from "~/lib/mintTestTokens";
+import { getEphemeralValidator } from "~/lib/rpc";
+import { readSplTokenBalance } from "~/lib/tokenBalances";
+import { TransactionErrorMessage } from "./TransactionErrorMessage";
 
 export function MintTestTokensButton() {
   const { connection } = useConnection();
-  const { publicKey, signTransaction } = useWallet();
+  const wallet = useWallet();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const handleMint = async () => {
     setError(null);
-    if (!publicKey || !signTransaction) {
+    if (!wallet.publicKey || !wallet.signAllTransactions) {
       setError("Wallet not ready");
       return;
     }
 
+    const payer = wallet.publicKey;
+    const signAllTransactions = wallet.signAllTransactions;
     setLoading(true);
     try {
       const mint = DEV_TEST_MINT_KEYPAIR;
       const mintAuth = DEV_TEST_MINT_AUTHORITY_KEYPAIR;
       const mintPub = mint.publicKey;
-      const ata = getAssociatedTokenAddressSync(mintPub, publicKey, false);
-
-      const instructions: TransactionInstruction[] = [];
+      const ata = getAssociatedTokenAddressSync(
+        mintPub,
+        payer,
+        false,
+      );
 
       const mintInfo = await connection.getAccountInfo(mintPub);
-      if (mintInfo === null) {
-        const lamports = await getMinimumBalanceForRentExemptMint(connection);
-        instructions.push(
-          SystemProgram.createAccount({
-            fromPubkey: publicKey,
-            newAccountPubkey: mintPub,
-            space: MINT_SIZE,
-            lamports,
-            programId: TOKEN_PROGRAM_ID,
-          }),
-          createInitializeMint2Instruction(
-            mintPub,
-            DEV_TEST_MINT_DECIMALS,
-            mintAuth.publicKey,
-            null,
-            TOKEN_PROGRAM_ID
-          )
-        );
-      }
+      const mintExists = mintInfo !== null;
+      const mintRentLamports = mintExists
+        ? 0
+        : await getMinimumBalanceForRentExemptMint(connection);
 
       const ataInfo = await connection.getAccountInfo(ata);
-      if (ataInfo === null) {
-        instructions.push(
-          createAssociatedTokenAccountIdempotentInstruction(
-            publicKey,
-            ata,
-            publicKey,
-            mintPub,
-            TOKEN_PROGRAM_ID
-          )
-        );
-      }
-
-      instructions.push(
-        createMintToInstruction(
-          mintPub,
-          ata,
-          mintAuth.publicKey,
-          DEV_TEST_MINT_PER_CLICK_RAW,
-          [],
-          TOKEN_PROGRAM_ID
-        )
+      const existingDevnetBalance = await readSplTokenBalance(
+        connection,
+        payer,
+        mintPub,
       );
+      const mintAmountRaw =
+        existingDevnetBalance > BigInt(0)
+          ? BigInt(0)
+          : DEV_TEST_MINT_PER_CLICK_RAW;
+      const delegateAmountRaw =
+        existingDevnetBalance > BigInt(0)
+          ? existingDevnetBalance
+          : DEV_TEST_MINT_PER_CLICK_RAW;
+
+      const validator = await getEphemeralValidator();
+      const [shuttleEphemeralAta] = deriveShuttleEphemeralAta(
+        payer,
+        mintPub,
+        DEV_TEST_MINT_SHUTTLE_ID,
+      );
+      const shuttleWalletAta = deriveShuttleWalletAta(
+        mintPub,
+        shuttleEphemeralAta,
+      );
+
+      const delegateInstructions = await delegateSpl(
+        payer,
+        mintPub,
+        delegateAmountRaw,
+        {
+          payer,
+          validator,
+          initIfMissing: true,
+          initVaultIfMissing: true,
+        },
+      );
+      const steps = buildMintTestTokenTransactionSteps({
+        payer,
+        mint,
+        mintAuthority: mintAuth,
+        mintExists,
+        mintRentLamports,
+        mintDecimals: DEV_TEST_MINT_DECIMALS,
+        userAta: ata,
+        userAtaExists: ataInfo !== null,
+        shuttleEphemeralAta,
+        shuttleWalletAta,
+        mintAmountRaw,
+        delegateInstructions,
+      });
 
       const { blockhash, lastValidBlockHeight } =
         await connection.getLatestBlockhash("confirmed");
-      const tx = new Transaction();
-      for (const ix of instructions) {
-        tx.add(ix);
-      }
-      tx.feePayer = publicKey;
-      tx.recentBlockhash = blockhash;
+      const transactions = steps.map((step) => {
+        const transaction = new Transaction();
+        transaction.add(...step.instructions);
+        transaction.feePayer = payer;
+        transaction.recentBlockhash = blockhash;
 
-      if (mintInfo === null) {
-        tx.partialSign(mint);
-      }
-      tx.partialSign(mintAuth);
+        if (step.signers.length > 0) {
+          transaction.partialSign(...step.signers);
+        }
 
-      const signed = await signTransaction(tx);
-      const raw = signed.serialize();
-      const signature = await connection.sendRawTransaction(raw, {
-        skipPreflight: false,
-        maxRetries: 3,
+        return transaction;
       });
-      await connection.confirmTransaction(
-        { signature, blockhash, lastValidBlockHeight },
-        "confirmed"
-      );
+
+      const signedTransactions = await signAllTransactions(transactions);
+      for (const signed of signedTransactions) {
+        const signature = await connection.sendRawTransaction(
+          signed.serialize(),
+          {
+            skipPreflight: false,
+            maxRetries: 3,
+          },
+        );
+        await connection.confirmTransaction(
+          { signature, blockhash, lastValidBlockHeight },
+          "confirmed",
+        );
+      }
     } catch (e: unknown) {
       setError(e instanceof Error ? e.message : "Mint failed");
     } finally {
@@ -121,7 +144,7 @@ export function MintTestTokensButton() {
     }
   };
 
-  if (!publicKey) {
+  if (!wallet.publicKey) {
     return null;
   }
 
@@ -132,14 +155,15 @@ export function MintTestTokensButton() {
         onClick={handleMint}
         disabled={loading}
         className="btn-secondary text-sm py-1.5 px-3 whitespace-nowrap"
-        title="Mint dev test tokens (1M per click) to this wallet. Devnet only."
+        title="Move existing dev test tokens to the rollup, or mint 1M first if your devnet balance is empty."
       >
-        {loading ? "Minting…" : "Mint test tokens"}
+        {loading ? "Preparing…" : "Get test tokens"}
       </button>
       {error && (
-        <p className="text-xs text-red-400 max-w-[14rem] text-right" role="alert">
-          {error}
-        </p>
+        <TransactionErrorMessage
+          message={error}
+          className="text-xs text-red-400 max-w-[14rem] text-right break-words"
+        />
       )}
     </div>
   );

@@ -159,8 +159,14 @@
   }
 
   .btn-primary {
-    @apply relative font-semibold text-white rounded-lg px-4 py-2.5 overflow-hidden;
+    /* inline-flex: anchors default to `display: inline`, where overflow is ignored
+       and the ::after sheen is not clipped to the rounded box */
+    @apply relative inline-flex items-center justify-center font-semibold text-white
+      rounded-lg px-4 py-2.5 overflow-hidden;
     @apply border border-primary-500/30;
+    isolation: isolate;
+    -webkit-backface-visibility: hidden;
+    backface-visibility: hidden;
     background: linear-gradient(
       160deg,
       rgb(var(--color-primary-500)) 0%,
@@ -177,6 +183,9 @@
     content: "";
     position: absolute;
     inset: 0;
+    z-index: 0;
+    border-radius: inherit;
+    pointer-events: none;
     background: linear-gradient(
       120deg,
       transparent 30%,
@@ -273,6 +282,39 @@
 
   .input:hover:not(:focus) {
     @apply border-gray-600/80;
+  }
+
+  .input-range {
+    @apply h-2.5 w-full cursor-pointer appearance-none rounded-full;
+    @apply transition-[box-shadow,transform] duration-200;
+    @apply focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500/35;
+    background: transparent;
+    accent-color: rgb(var(--color-primary-500));
+  }
+
+  .input-range:hover {
+    @apply scale-[1.005];
+  }
+
+  .input-range::-webkit-slider-runnable-track {
+    @apply h-2 rounded-full bg-gray-800/90;
+  }
+
+  .input-range::-webkit-slider-thumb {
+    @apply h-4 w-4 cursor-pointer appearance-none rounded-full;
+    @apply -mt-1;
+    @apply border border-primary-400/40 bg-primary-500;
+    box-shadow: 0 1px 6px rgb(0 0 0 / 0.4);
+  }
+
+  .input-range::-moz-range-track {
+    @apply h-2 rounded-full bg-gray-800/90;
+  }
+
+  .input-range::-moz-range-thumb {
+    @apply h-4 w-4 cursor-pointer rounded-full;
+    @apply border border-primary-400/40 bg-primary-500;
+    box-shadow: 0 1px 6px rgb(0 0 0 / 0.4);
   }
 
   .nav-link {

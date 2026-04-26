@@ -9,8 +9,7 @@ fn integration_enabled() -> bool {
 }
 
 fn tee_url() -> String {
-    std::env::var("TEE_RPC_URL")
-        .unwrap_or_else(|_| "https://devnet-tee.magicblock.app".to_string())
+    std::env::var("TEE_RPC_URL").unwrap_or_else(|_| "https://devnet-tee.magicblock.app".to_string())
 }
 
 #[ignore = "set TEE_INTEGRATION=1 and run: cargo test --manifest-path cli/Cargo.toml tee_smoke -- --ignored"]

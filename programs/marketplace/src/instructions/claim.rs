@@ -2,7 +2,7 @@ use anchor_lang::prelude::*;
 use anchor_spl::token::{self, Mint, Token, TokenAccount, Transfer};
 
 use crate::errors::MarketplaceError;
-use crate::state::{ListingStatus, MarketplaceConfig, ServiceListing};
+use crate::state::{ListingAuctionPrivate, ListingState, ListingStatus, MarketplaceConfig};
 
 #[derive(Accounts)]
 pub struct Claim<'info> {
@@ -13,13 +13,19 @@ pub struct Claim<'info> {
     pub marketplace: Account<'info, MarketplaceConfig>,
     #[account(
         mut,
-        seeds = [ServiceListing::SEED, &listing.listing_id.to_le_bytes()],
+        seeds = [ListingState::SEED, &listing.listing_id.to_le_bytes()],
         bump = listing.bump,
         has_one = provider,
         has_one = mint,
         constraint = listing.status == ListingStatus::AwaitingDelivery @ MarketplaceError::InvalidListingStatus,
     )]
-    pub listing: Account<'info, ServiceListing>,
+    pub listing: Account<'info, ListingState>,
+    #[account(
+        seeds = [ListingAuctionPrivate::SEED, &listing.listing_id.to_le_bytes()],
+        bump = auction_private.bump,
+        constraint = auction_private.listing_id == listing.listing_id,
+    )]
+    pub auction_private: Account<'info, ListingAuctionPrivate>,
     #[account(
         mut,
         associated_token::mint = mint,
@@ -57,7 +63,7 @@ pub fn claim(ctx: Context<Claim>) -> Result<()> {
         MarketplaceError::DeliveryTimeframeNotExpired
     );
 
-    let winning_price = listing.winning_price;
+    let winning_price = ctx.accounts.auction_private.winning_price;
     let fee_bps = ctx.accounts.marketplace.fee_bps as u64;
     let fee = winning_price
         .checked_mul(fee_bps)
@@ -68,7 +74,7 @@ pub fn claim(ctx: Context<Claim>) -> Result<()> {
         .ok_or(MarketplaceError::ArithmeticOverflow)?;
 
     let signer_seeds: &[&[u8]] = &[
-        ServiceListing::SEED,
+        ListingState::SEED,
         &listing.listing_id.to_le_bytes(),
         &[listing.bump],
     ];

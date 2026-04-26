@@ -9,7 +9,7 @@ export {
   SESSION_DURATION,
   verifyTeeIntegrity,
   verifyTeeRpcIntegrity,
-} from "@magicblock-labs/ephemeral-rollups-sdk";
+} from "~/lib/ephemeralRollupSdk";
 
 export function isTeeTokenValid(token: { expiresAt: number }): boolean {
   return token.expiresAt > Date.now();

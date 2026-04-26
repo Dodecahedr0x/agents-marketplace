@@ -3,7 +3,7 @@
 use clap::Args;
 use clap::Subcommand;
 
-use crate::agent_state::{self, BuyerAgentState, AgentTask};
+use crate::agent_state::{self, AgentTask, BuyerAgentState};
 
 #[derive(Args)]
 pub struct AgentStateArgs {
@@ -129,14 +129,16 @@ pub async fn execute(args: AgentStateArgs) -> anyhow::Result<()> {
             agent_state::save_agent_state(&st)?;
             println!("Total recorded spend: {} micro", st.spend_micro);
         }
-        SetResolutionHint { listing_id, bidders } => {
+        SetResolutionHint {
+            listing_id,
+            bidders,
+        } => {
             let v: Vec<String> = bidders
                 .split(',')
                 .map(|s| s.trim().to_string())
                 .filter(|s| !s.is_empty())
                 .collect();
-            st.resolution_hints
-                .insert(format!("{}", listing_id), v);
+            st.resolution_hints.insert(format!("{}", listing_id), v);
             agent_state::save_agent_state(&st)?;
             println!("Resolution hint stored for listing {listing_id}.");
         }
@@ -174,7 +176,10 @@ pub async fn execute(args: AgentStateArgs) -> anyhow::Result<()> {
         Init => {
             let empty = BuyerAgentState::default();
             agent_state::save_agent_state(&empty)?;
-            println!("Wrote new state at {}.", agent_state::agent_state_path().display());
+            println!(
+                "Wrote new state at {}.",
+                agent_state::agent_state_path().display()
+            );
         }
     }
     Ok(())

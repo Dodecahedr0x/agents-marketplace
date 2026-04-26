@@ -1,6 +1,6 @@
 //! Derives a single "what should I do next?" label for automating agents.
 
-use marketplace::state::{ListingStatus, ServiceListing};
+use marketplace::state::{ListingState, ListingStatus};
 
 pub const RESOLVE_DUE: &str = "resolve_due";
 pub const AWAIT_RESOLUTION: &str = "await_resolution";
@@ -21,7 +21,7 @@ pub enum ActionAudience {
 }
 
 /// Audience for a suggested action string.
-pub fn action_audience(_listing: &ServiceListing, action: &str) -> ActionAudience {
+pub fn action_audience(_listing: &ListingState, action: &str) -> ActionAudience {
     match action {
         ACT_AS_PROVIDER | CLAIM => ActionAudience::Provider,
         REVIEW_AND_CONFIRM | LEAVE_FEEDBACK => ActionAudience::Bidder,
@@ -33,7 +33,7 @@ pub fn action_audience(_listing: &ServiceListing, action: &str) -> ActionAudienc
 /// `self_key` should be the configured wallet; pass `None` for unscoped (conservative `none` / `awaiting_delivery`).
 /// `winning_bidder` is `SealedBid.bidder` for `listing.winning_bid` (or `None` if unknown).
 pub fn suggested_action(
-    listing: &ServiceListing,
+    listing: &ListingState,
     now: i64,
     self_key: Option<&solana_sdk::pubkey::Pubkey>,
     winning_bidder: Option<solana_sdk::pubkey::Pubkey>,
@@ -98,9 +98,9 @@ mod tests {
         auction_start: i64,
         auction_duration: i64,
         bid_count: u16,
-    ) -> ServiceListing {
+    ) -> ListingState {
         let p = Pubkey::new_unique();
-        ServiceListing {
+        ListingState {
             listing_id: 0,
             mint: Pubkey::default(),
             provider: p,
@@ -112,9 +112,6 @@ mod tests {
             delivery_timeframe: 7 * 24 * 3600,
             auction_start,
             status,
-            winning_bid: None,
-            winning_price: 0,
-            second_highest_bid: 0,
             bid_count,
             bump: 255,
         }
@@ -133,11 +130,14 @@ mod tests {
         let p = Pubkey::new_unique();
         let b = Pubkey::new_unique();
         let l = sample_listing(ListingStatus::AwaitingDelivery, 0, 0, 1);
-        let l = ServiceListing {
-            provider: p,
-            ..l
-        };
-        assert_eq!(suggested_action(&l, 100, Some(&b), Some(b)), REVIEW_AND_CONFIRM);
-        assert_eq!(suggested_action(&l, 100, Some(&p), Some(b)), ACT_AS_PROVIDER);
+        let l = ListingState { provider: p, ..l };
+        assert_eq!(
+            suggested_action(&l, 100, Some(&b), Some(b)),
+            REVIEW_AND_CONFIRM
+        );
+        assert_eq!(
+            suggested_action(&l, 100, Some(&p), Some(b)),
+            ACT_AS_PROVIDER
+        );
     }
 }

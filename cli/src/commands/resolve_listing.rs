@@ -23,11 +23,14 @@ pub fn send_resolve_listing_transaction(
 ) -> anyhow::Result<Signature> {
     let program_id = utils::program_id();
     let payer = keypair.pubkey();
-    let (listing_pda, _) = Pubkey::find_program_address(
-        &[b"listing", &listing_id.to_le_bytes()],
-        &program_id,
-    );
-    let accounts = marketplace::accounts::ResolveListing { listing: listing_pda };
+    let (listing_pda, _) =
+        Pubkey::find_program_address(&[b"listing", &listing_id.to_le_bytes()], &program_id);
+    let (auction_private, _) =
+        Pubkey::find_program_address(&[b"listing-sec", &listing_id.to_le_bytes()], &program_id);
+    let accounts = marketplace::accounts::ResolveListing {
+        listing: listing_pda,
+        auction_private,
+    };
     let ix = Instruction {
         program_id,
         accounts: accounts.to_account_metas(None),
@@ -44,7 +47,10 @@ pub async fn execute(args: ResolveListingArgs) -> anyhow::Result<()> {
     let client = utils::get_rpc_client(&config);
 
     let sig = send_resolve_listing_transaction(&client, &keypair, args.listing_id)?;
-    println!("Listing {} resolved (Vickrey fields were updated during bidding).", args.listing_id);
+    println!(
+        "Listing {} resolved (Vickrey fields were updated during bidding).",
+        args.listing_id
+    );
     println!("  Signature: {}", sig);
 
     Ok(())

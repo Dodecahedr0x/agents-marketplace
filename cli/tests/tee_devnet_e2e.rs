@@ -27,13 +27,12 @@ fn rpc_url() -> String {
 }
 
 fn tee_url() -> String {
-    std::env::var("TEE_RPC_URL")
-        .unwrap_or_else(|_| "https://devnet-tee.magicblock.app".to_string())
+    std::env::var("TEE_RPC_URL").unwrap_or_else(|_| "https://devnet-tee.magicblock.app".to_string())
 }
 
 fn read_keypair(path: &Path) -> Keypair {
-    let data = fs::read_to_string(path)
-        .unwrap_or_else(|e| panic!("read keypair {}: {e}", path.display()));
+    let data =
+        fs::read_to_string(path).unwrap_or_else(|e| panic!("read keypair {}: {e}", path.display()));
     let bytes: Vec<u8> = serde_json::from_str(&data)
         .unwrap_or_else(|e| panic!("parse keypair json {}: {e}", path.display()));
     Keypair::try_from(bytes.as_slice()).expect("keypair bytes")
@@ -70,9 +69,7 @@ fn parse_listing_id(stdout: &[u8]) -> u64 {
     let c = re
         .captures(s.as_ref())
         .expect("output must contain 'Listing ID: N'");
-    c[1]
-        .parse()
-        .expect("listing id u64")
+    c[1].parse().expect("listing id u64")
 }
 
 #[serial_test::serial]
@@ -83,8 +80,8 @@ fn devnet_tee_full_auction_cli() {
         eprintln!("skip: TEE_INTEGRATION!=1");
         return;
     }
-    let provider_path = std::env::var("MARKETPLACE_PROVIDER_KEYPAIR")
-        .expect("MARKETPLACE_PROVIDER_KEYPAIR");
+    let provider_path =
+        std::env::var("MARKETPLACE_PROVIDER_KEYPAIR").expect("MARKETPLACE_PROVIDER_KEYPAIR");
     let bidder_path =
         std::env::var("MARKETPLACE_BIDDER_KEYPAIR").expect("MARKETPLACE_BIDDER_KEYPAIR");
     let provider_path = PathBuf::from(provider_path);
@@ -154,10 +151,7 @@ fn devnet_tee_full_auction_cli() {
 
     let nonce: u64 = t;
     write_config(&toml, &rpc, &bidder_path, &tee);
-    let o = run_cli(
-        config_home,
-        &["init-bid", "--nonce", &nonce.to_string()],
-    );
+    let o = run_cli(config_home, &["init-bid", "--nonce", &nonce.to_string()]);
     assert!(
         o.status.success(),
         "init-bid: {}",
@@ -187,11 +181,7 @@ fn devnet_tee_full_auction_cli() {
     write_config(&toml, &rpc, &provider_path, &tee);
     let o = run_cli(
         config_home,
-        &[
-            "resolve-listing",
-            "--listing-id",
-            &listing_id.to_string(),
-        ],
+        &["resolve-listing", "--listing-id", &listing_id.to_string()],
     );
     assert!(
         o.status.success(),
@@ -199,5 +189,8 @@ fn devnet_tee_full_auction_cli() {
         String::from_utf8_lossy(&o.stderr)
     );
     let s = String::from_utf8_lossy(&o.stdout);
-    assert!(s.contains("Signature:"), "expected Signature in output, got: {s}");
+    assert!(
+        s.contains("Signature:"),
+        "expected Signature in output, got: {s}"
+    );
 }

@@ -1,10 +1,9 @@
 import { describe, it, expect, beforeAll } from "vitest";
-import { AnchorProvider, BN, Program, Wallet } from "@coral-xyz/anchor";
+import { AnchorProvider, BN, Program } from "@coral-xyz/anchor";
 import {
   Connection,
   Keypair,
   LAMPORTS_PER_SOL,
-  PublicKey,
   SystemProgram,
   Transaction,
 } from "@solana/web3.js";
@@ -37,9 +36,11 @@ import {
   bidSeeds,
   findBidDetailsPda,
   findBidPda,
+  findListingAuctionPrivatePda,
   findListingPda,
   findMarketplacePda,
   findProviderProfilePda,
+  listingAuctionPrivateSeeds,
   listingSeeds,
   providerSeeds,
 } from "./pdas";
@@ -164,7 +165,6 @@ describe("Marketplace", () => {
     );
     expect(profile.totalScore.toString()).toBe("0");
     expect(profile.ratingCount.toString()).toBe("0");
-    expect(profile.servicesListed.toString()).toBe("0");
     expect(profile.servicesCompleted.toString()).toBe("0");
   });
 
@@ -227,7 +227,10 @@ describe("Marketplace", () => {
     );
 
     const [listingPda] = findListingPda(listingId);
-    const listingPermission = permissionPdaFromAccount(listingPda);
+    const [listingAuctionPrivatePda] = findListingAuctionPrivatePda(listingId);
+    const privatePermission = permissionPdaFromAccount(
+      listingAuctionPrivatePda,
+    );
     const escrowVault = getAssociatedTokenAddressSync(
       mintKp.publicKey,
       listingPda,
@@ -251,18 +254,21 @@ describe("Marketplace", () => {
         provider: providerWallet.publicKey,
         mint: mintKp.publicKey,
         listing: listingPda,
+        listingAuctionPrivate: listingAuctionPrivatePda,
         escrowVault: escrowVault,
-        listingPermission: listingPermission,
+        privatePermission: privatePermission,
       })
       .signers([providerWallet])
       .rpc();
-    const listing = await program.account.serviceListing.fetch(listingPda);
+    const [privPda] = findListingAuctionPrivatePda(listingId);
+    const listing = await program.account.listingState.fetch(listingPda);
+    const priv = await program.account.listingAuctionPrivate.fetch(privPda);
     expect(listing.title).toBe("Test Listing");
     expect(listing.minBid.toString()).toBe(minBid.toString());
+    expect(priv.winningBid).toBe(null);
+    expect(priv.winningPrice.toString()).toBe("0");
+    expect(priv.secondHighestBid.toString()).toBe("0");
     expect(listing.status).toStrictEqual({ active: {} });
-    expect(listing.winningBid).toBe(null);
-    expect(listing.winningPrice.toString()).toBe("0");
-    expect(listing.secondHighestBid.toString()).toBe("0");
     expect(listing.bidCount.toString()).toBe("0");
     expect(listing.auctionStart.toString()).toBe(startTime.toString());
     expect(listing.auctionDuration.toString()).toBe(auctionDuration.toString());
@@ -296,6 +302,7 @@ describe("Marketplace", () => {
   it("delegates accounts", async () => {
     const validator = await getValidatorIdentity();
     const [listingPda] = findListingPda(listingId);
+    const [listingAuctionPrivatePda] = findListingAuctionPrivatePda(listingId);
 
     // EATA
     let txHash;
@@ -362,6 +369,18 @@ describe("Marketplace", () => {
       .rpc();
 
     await program.methods
+      .delegate(listingAuctionPrivateSeeds(listingId))
+      .accounts({
+        pda: listingAuctionPrivatePda,
+        validator,
+      })
+      .rpc();
+    const apAcc = await program.provider.connection.getAccountInfo(
+      listingAuctionPrivatePda,
+    );
+    expect(apAcc?.owner.equals(DELEGATION_PROGRAM_ID)).toBe(true);
+
+    await program.methods
       .delegate(listingSeeds(listingId))
       .accounts({
         pda: listingPda,
@@ -402,13 +421,14 @@ describe("Marketplace", () => {
       .startAuction()
       .accounts({ listing: listingPda })
       .rpc();
-    const listing = await ephemProgram.account.serviceListing.fetch(listingPda);
+    const listing = await ephemProgram.account.listingState.fetch(listingPda);
     expect(listing.status).toStrictEqual({ auctionOpen: {} });
   });
 
   it("places a bid", async () => {
     const nonce = new BN(0);
     const [listingPda] = findListingPda(listingId);
+    const [listingAuctionPrivatePda] = findListingAuctionPrivatePda(listingId);
     const [bidPda] = findBidPda(bidderWallet.publicKey, nonce);
     const escrowVault = getAssociatedTokenAddressSync(
       mintKp.publicKey,
@@ -437,6 +457,7 @@ describe("Marketplace", () => {
       .placeBid(bidAmount)
       .accountsPartial({
         listing: listingPda,
+        auctionPrivate: listingAuctionPrivatePda,
         bid: bidPda,
         bidderTokenAccount: bidderAta,
         escrowVault: escrowVault,
@@ -515,7 +536,8 @@ describe("Marketplace", () => {
 
   it("resolves a listing", async () => {
     const [listingPda] = findListingPda(listingId);
-    let listing = await ephemProgram.account.serviceListing.fetch(listingPda);
+    const [listingAuctionPrivatePda] = findListingAuctionPrivatePda(listingId);
+    let listing = await ephemProgram.account.listingState.fetch(listingPda);
 
     // Wait for auction to end before resolving listing
     const endTime =
@@ -532,20 +554,24 @@ describe("Marketplace", () => {
         console.error("currentTime:", Math.floor(Date.now() / 1000));
         throw new Error(`Auction did not end within ${timeout} seconds`);
       }
-      listing = await ephemProgram.account.serviceListing.fetch(listingPda);
+      listing = await ephemProgram.account.listingState.fetch(listingPda);
     }
 
     await ephemProgram.methods
       .resolveListing()
       .accounts({
         listing: listingPda,
+        auctionPrivate: listingAuctionPrivatePda,
       })
       .rpc({ skipPreflight: true });
 
     const [bidPda] = findBidPda(bidderWallet.publicKey, 0);
-    listing = await ephemProgram.account.serviceListing.fetch(listingPda);
+    listing = await ephemProgram.account.listingState.fetch(listingPda);
+    const priv = await ephemProgram.account.listingAuctionPrivate.fetch(
+      listingAuctionPrivatePda,
+    );
     expect(listing.status).toStrictEqual({ awaitingDelivery: {} });
-    expect(listing.winningBid).toEqual(bidPda);
+    expect(priv.winningBid).toEqual(bidPda);
   });
 
   it("set provider output", async () => {
@@ -605,7 +631,8 @@ describe("Marketplace", () => {
 
   it("claims a listing", async () => {
     const [listingPda] = findListingPda(listingId);
-    let listing = await ephemProgram.account.serviceListing.fetch(listingPda);
+    const [listingAuctionPrivatePda] = findListingAuctionPrivatePda(listingId);
+    let listing = await ephemProgram.account.listingState.fetch(listingPda);
 
     // Wait until the listing's delivery timeframe has expired before claiming.
     const auctionEndTs =
@@ -617,17 +644,18 @@ describe("Marketplace", () => {
     while (Date.now() / 1000 <= auctionEndTs) {
       // Sleep for a short interval (~0.5 seconds)
       await new Promise((resolve) => setTimeout(resolve, 500));
-      listing = await ephemProgram.account.serviceListing.fetch(listingPda);
+      listing = await ephemProgram.account.listingState.fetch(listingPda);
     }
 
     await ephemProgram.methods
       .claim()
       .accounts({
         listing: listingPda,
+        auctionPrivate: listingAuctionPrivatePda,
       })
       .rpc({ skipPreflight: true });
 
-    listing = await ephemProgram.account.serviceListing.fetch(listingPda);
+    listing = await ephemProgram.account.listingState.fetch(listingPda);
     expect(listing.status).toStrictEqual({ completed: {} });
 
     const { value: providerToken } =
@@ -641,12 +669,14 @@ describe("Marketplace", () => {
 
   it("leaves feedback", async () => {
     const [listingPda] = findListingPda(listingId);
+    const [listingAuctionPrivatePda] = findListingAuctionPrivatePda(listingId);
     const [profilePda] = findProviderProfilePda(providerWallet.publicKey);
     const [bidPda] = findBidPda(bidderWallet.publicKey, 0);
     await ephemProgram.methods
       .leaveFeedback(5)
       .accountsPartial({
         listing: listingPda,
+        auctionPrivate: listingAuctionPrivatePda,
         profile: profilePda,
         bid: bidPda,
         bidder: bidderWallet.publicKey,

@@ -1,27 +1,31 @@
 //! WebSocket + timer subscription for agent automation (stdout: one JSON object per line).
 
-use std::str::FromStr;
-use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::Arc;
 use anchor_lang::AccountDeserialize;
 use anyhow::Context;
 use clap::Args;
 use futures_util::StreamExt;
+use marketplace::state::ListingAuctionPrivate;
+use marketplace::state::ListingState;
 use marketplace::state::ListingStatus;
-use marketplace::state::ServiceListing;
 use solana_client::nonblocking::pubsub_client::PubsubClient;
 use solana_client::rpc_config::RpcAccountInfoConfig;
 use solana_sdk::commitment_config::CommitmentConfig;
 use solana_sdk::pubkey::Pubkey;
 use solana_sdk::signature::Signer;
+use std::str::FromStr;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Arc;
 use tokio::sync::Mutex;
 use tokio::time::{Duration, MissedTickBehavior};
 
 use crate::suggested_action::{self, action_audience, RESOLVE_DUE};
 use crate::utils;
 use crate::watch_common::{
-    http_to_ws, json_line, maybe_emit_line, now_ts, should_emit, winning_bidder_for, WatchRoleFilter,
+    fetch_auction_private, http_to_ws, json_line, maybe_emit_line, now_ts, should_emit,
+    winning_bidder_for, WatchRoleFilter,
 };
+
+type Snapshot = (ListingState, ListingAuctionPrivate);
 
 #[derive(Args)]
 pub struct WatchListingArgs {
@@ -52,10 +56,8 @@ pub(crate) fn bid_details_pda(bid: &Pubkey) -> (Pubkey, u8) {
 pub async fn execute(args: WatchListingArgs) -> anyhow::Result<()> {
     let config = utils::load_config()?;
     let program_id = utils::program_id();
-    let (listing_pda, _) = Pubkey::find_program_address(
-        &[b"listing", &args.listing_id.to_le_bytes()],
-        &program_id,
-    );
+    let (listing_pda, _) =
+        Pubkey::find_program_address(&[b"listing", &args.listing_id.to_le_bytes()], &program_id);
 
     let self_key: Option<Pubkey> = if let Some(s) = &args.self_pubkey {
         Some(Pubkey::from_str(s).context("Invalid --self pubkey")?)
@@ -71,7 +73,7 @@ pub async fn execute(args: WatchListingArgs) -> anyhow::Result<()> {
 
     let ws_url = http_to_ws(&config.rpc_url);
 
-    let last_listing: Arc<Mutex<Option<ServiceListing>>> = Arc::new(Mutex::new(None));
+    let last_listing: Arc<Mutex<Option<Snapshot>>> = Arc::new(Mutex::new(None));
     let resolve_due_latched: Arc<AtomicBool> = Arc::new(AtomicBool::new(false));
 
     // --- optional bid_meta (own PubsubClient so the stream is 'static in the task)
@@ -93,10 +95,11 @@ pub async fn execute(args: WatchListingArgs) -> anyhow::Result<()> {
                 Ok(c) => c,
                 Err(_) => return,
             };
-            let (mut bid_stream, _unsub_b) = match pubsub.account_subscribe(&meta_pda, Some(bid_cfg)).await {
-                Ok(s) => s,
-                Err(_) => return,
-            };
+            let (mut bid_stream, _unsub_b) =
+                match pubsub.account_subscribe(&meta_pda, Some(bid_cfg)).await {
+                    Ok(s) => s,
+                    Err(_) => return,
+                };
             let rpc = utils::get_rpc_client(&cfg_poll);
             while bid_stream.next().await.is_some() {
                 let data = match rpc.get_account_data(&meta_pda) {
@@ -139,6 +142,7 @@ pub async fn execute(args: WatchListingArgs) -> anyhow::Result<()> {
     let latch2 = resolve_due_latched.clone();
     let cfg_l = config.clone();
     let ws_l = ws_url.clone();
+    let program_id_l = program_id;
     let h_listing = tokio::spawn(async move {
         let pubsub = match PubsubClient::new(&ws_l).await {
             Ok(c) => c,
@@ -163,23 +167,30 @@ pub async fn execute(args: WatchListingArgs) -> anyhow::Result<()> {
                 Ok(d) => d,
                 Err(_) => continue,
             };
-            let listing: ServiceListing = match ServiceListing::try_deserialize(&mut &data[..]) {
+            let listing: ListingState = match ListingState::try_deserialize(&mut &data[..]) {
                 Ok(l) => l,
                 Err(_) => continue,
             };
             if listing.listing_id != listing_id {
                 continue;
             }
+            let private = match fetch_auction_private(&rpc, &program_id_l, listing_id) {
+                Some(p) => p,
+                None => continue,
+            };
             let now = now_ts();
-            let prev = last_listing2.lock().await.replace(listing.clone());
+            let prev = last_listing2
+                .lock()
+                .await
+                .replace((listing.clone(), private.clone()));
             if !matches!(listing.status, ListingStatus::AuctionOpen) {
                 latch2.store(false, Ordering::Relaxed);
             }
-            let wb = winning_bidder_for(&rpc, &listing);
-            if let Some(ref p) = prev {
-                if p.status != listing.status
-                    || p.winning_bid != listing.winning_bid
-                    || p.winning_price != listing.winning_price
+            let wb = winning_bidder_for(&rpc, private.winning_bid);
+            if let Some((ref p_listing, ref p_priv)) = prev {
+                if p_listing.status != listing.status
+                    || p_priv.winning_bid != private.winning_bid
+                    || p_priv.winning_price != private.winning_price
                 {
                     maybe_emit_line(
                         role,
@@ -189,7 +200,7 @@ pub async fn execute(args: WatchListingArgs) -> anyhow::Result<()> {
                         wb,
                         "listing_transition",
                         serde_json::json!({
-                            "from_status": format!("{:?}", p.status),
+                            "from_status": format!("{:?}", p_listing.status),
                             "to_status": format!("{:?}", listing.status),
                             "winning_bidder": wb.map(|w| w.to_string()),
                         }),
@@ -213,6 +224,7 @@ pub async fn execute(args: WatchListingArgs) -> anyhow::Result<()> {
     let last_listing3 = last_listing.clone();
     let latch3 = resolve_due_latched;
     let cfg_p = config.clone();
+    let program_id_p = program_id;
     let h_poll = tokio::spawn(async move {
         let rpc = utils::get_rpc_client(&cfg_p);
         let mut intv = tokio::time::interval(Duration::from_secs(poll_secs));
@@ -224,16 +236,20 @@ pub async fn execute(args: WatchListingArgs) -> anyhow::Result<()> {
                 Ok(d) => d,
                 Err(_) => continue,
             };
-            let listing: ServiceListing = match ServiceListing::try_deserialize(&mut &data[..]) {
+            let listing: ListingState = match ListingState::try_deserialize(&mut &data[..]) {
                 Ok(l) => l,
                 Err(_) => continue,
             };
             if listing.listing_id != listing_id {
                 continue;
             }
+            let _private = match fetch_auction_private(&rpc, &program_id_p, listing_id) {
+                Some(p) => p,
+                None => continue,
+            };
             let now = now_ts();
-            *last_listing3.lock().await = Some(listing.clone());
-            let wb = winning_bidder_for(&rpc, &listing);
+            *last_listing3.lock().await = Some((listing.clone(), _private.clone()));
+            let wb = winning_bidder_for(&rpc, _private.winning_bid);
             let a = suggested_action::suggested_action(&listing, now, self_key.as_ref(), wb);
             if a == RESOLVE_DUE {
                 if !latch3.load(Ordering::Relaxed) {
@@ -262,18 +278,20 @@ pub async fn execute(args: WatchListingArgs) -> anyhow::Result<()> {
     {
         let rpc0 = utils::get_rpc_client(&config);
         if let Ok(data) = rpc0.get_account_data(&listing_pda) {
-            if let Ok(listing) = ServiceListing::try_deserialize(&mut &data[..]) {
-                let wb = winning_bidder_for(&rpc0, &listing);
-                *last_listing.lock().await = Some(listing.clone());
-                maybe_emit_line(
-                    role,
-                    &listing,
-                    now_ts(),
-                    self_key,
-                    wb,
-                    "listing_snapshot",
-                    serde_json::json!({"source":"initial"}),
-                );
+            if let Ok(listing) = ListingState::try_deserialize(&mut &data[..]) {
+                if let Some(p) = fetch_auction_private(&rpc0, &program_id, listing_id) {
+                    let wb = winning_bidder_for(&rpc0, p.winning_bid);
+                    *last_listing.lock().await = Some((listing.clone(), p));
+                    maybe_emit_line(
+                        role,
+                        &listing,
+                        now_ts(),
+                        self_key,
+                        wb,
+                        "listing_snapshot",
+                        serde_json::json!({"source":"initial"}),
+                    );
+                }
             }
         }
     }

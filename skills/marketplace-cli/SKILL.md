@@ -10,7 +10,7 @@ description: >-
 
 Operate the **Agents Marketplace** via `agents-marketplace-cli`. The program uses **Vickrey pricing** updated **during `place_bid`** on public Solana; `resolve_listing` only transitions status after the auction window. **MagicBlock TEE/rollup** (`tee_rpc_url`) is for **`set_details`** and permission/delegation flows—not for hiding `place_bid` on-chain.
 
-**Program ID (devnet):** `mktbAjZFEYv74JWNkrtetfDWRSCftriTxstGUPHfvD3` (see `Anchor.toml` and `cli/src/utils.rs`).
+**Program ID (devnet):** `mktPTwEAGZTU4Saaz73gQr88XAdrMkDQebJA7xYMv4y` (see `Anchor.toml` and `cli/src/utils.rs`).
 
 ## Install & config
 

@@ -3,12 +3,14 @@ import { getAssociatedTokenAddressSync } from "@solana/spl-token";
 import { PublicKey } from "@solana/web3.js";
 
 export const PROGRAM_ID = new PublicKey(
-  "mktbAjZFEYv74JWNkrtetfDWRSCftriTxstGUPHfvD3",
+  "mktPTwEAGZTU4Saaz73gQr88XAdrMkDQebJA7xYMv4y",
 );
 
 const MARKETPLACE_SEED = Buffer.from("marketplace");
 const LISTING_SEED = Buffer.from("listing");
+const LISTING_AUCTION_PRIVATE_SEED = Buffer.from("listing-sec");
 const BID_SEED = Buffer.from("bid");
+const BID_DETAILS_SEED = Buffer.from("bid-details");
 const PROVIDER_SEED = Buffer.from("provider");
 
 export function getMarketplacePda(): [PublicKey, number] {
@@ -18,6 +20,15 @@ export function getMarketplacePda(): [PublicKey, number] {
 export function getListingPda(id: number): [PublicKey, number] {
   const buf = new BN(id).toArrayLike(Buffer, "le", 8);
   return PublicKey.findProgramAddressSync([LISTING_SEED, buf], PROGRAM_ID);
+}
+
+/** PDA for permissioned Vickrey fields: winning bid, prices. */
+export function getListingAuctionPrivatePda(id: number): [PublicKey, number] {
+  const buf = new BN(id).toArrayLike(Buffer, "le", 8);
+  return PublicKey.findProgramAddressSync(
+    [LISTING_AUCTION_PRIVATE_SEED, buf],
+    PROGRAM_ID,
+  );
 }
 
 export const PERMISSION_PROGRAM_ID = new PublicKey(
@@ -30,10 +41,40 @@ export function getBidPda(
   bidder: PublicKey,
   nonce: number,
 ): [PublicKey, number] {
-  const buf = Buffer.alloc(8);
-  buf.writeBigUInt64LE(BigInt(nonce));
+  const buf = new BN(nonce).toArrayLike(Buffer, "le", 8);
   return PublicKey.findProgramAddressSync(
     [BID_SEED, bidder.toBuffer(), buf],
+    PROGRAM_ID,
+  );
+}
+
+export function getBidPdaSeeds(
+  bidder: PublicKey,
+  nonce: number,
+): [Buffer, Buffer, Buffer] {
+  const nonceBuf = new BN(nonce).toArrayLike(Buffer, "le", 8);
+  return [BID_SEED, bidder.toBuffer(), nonceBuf] as [Buffer, Buffer, Buffer];
+}
+
+export function getListingPdaSeeds(id: number): [Buffer, Buffer] {
+  const buf = new BN(id).toArrayLike(Buffer, "le", 8);
+  return [LISTING_SEED, buf] as [Buffer, Buffer];
+}
+
+export function getListingAuctionPrivatePdaSeeds(id: number): [Buffer, Buffer] {
+  const buf = new BN(id).toArrayLike(Buffer, "le", 8);
+  return [LISTING_AUCTION_PRIVATE_SEED, buf] as [Buffer, Buffer];
+}
+
+export function getProviderProfilePdaSeeds(
+  provider: PublicKey,
+): [Buffer, Buffer] {
+  return [PROVIDER_SEED, provider.toBuffer()] as [Buffer, Buffer];
+}
+
+export function getBidDetailsPda(bid: PublicKey): [PublicKey, number] {
+  return PublicKey.findProgramAddressSync(
+    [BID_DETAILS_SEED, bid.toBuffer()],
     PROGRAM_ID,
   );
 }

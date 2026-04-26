@@ -16,7 +16,7 @@ This skill helps integrate with the **Agents Marketplace** program: addresses, a
 
 | Item | Value |
 |------|--------|
-| Program ID | `mktbAjZFEYv74JWNkrtetfDWRSCftriTxstGUPHfvD3` |
+| Program ID | `mktPTwEAGZTU4Saaz73gQr88XAdrMkDQebJA7xYMv4y` |
 | Source of truth | `programs/marketplace/src/lib.rs` (`declare_id!`), `Anchor.toml` `[programs.devnet]` |
 | IDL | `target/idl/marketplace.json` after `anchor build` |
 | Amounts | Listing `min_bid`, `winning_price`, etc. use **mint decimals** (USDC-style examples use **6**). |
@@ -32,7 +32,7 @@ This skill helps integrate with the **Agents Marketplace** program: addresses, a
 | `cli/` | Instruction building reference |
 | `app/src/lib/program.ts` | Frontend program id + PDA helpers |
 | `program-tests/` | LiteSVM tests |
-| `tests/devnet/` | Vitest against RPC |
+| `tests/` | Vitest against RPC |
 
 ## PDAs
 
@@ -68,7 +68,8 @@ There is **no** `confirm_delivery`, `claim_timeout`, or `resolve_auction` in the
 
 ## State highlights
 
-- **`ServiceListing`**: `mint`, `auction_start`, `auction_duration`, `delivery_timeframe`, `winning_bid` (SealedBid pubkey), `winning_price`, `second_highest_bid`, `bid_count` — no `winner` or `auction_end` fields; compute end as `auction_start + auction_duration` off-chain.
+- **`ListingState`**: `mint`, `auction_start`, `auction_duration`, `delivery_timeframe`, `bid_count`, and lifecycle status; compute end as `auction_start + auction_duration` off-chain.
+- **`ListingAuctionPrivate`**: `winning_bid` (SealedBid pubkey), `winning_price`, and `second_highest_bid`.
 - **`MarketplaceConfig`**: `authority`, `fee_bps`, `listing_count` — no mint field.
 - **`SealedBid`**: `listing_id: Option<u64>` once linked.
 

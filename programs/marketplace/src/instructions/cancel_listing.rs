@@ -2,19 +2,19 @@ use anchor_lang::prelude::*;
 
 use crate::{
     errors::MarketplaceError,
-    state::{ListingStatus, ServiceListing},
+    state::{ListingState, ListingStatus},
 };
 
 #[derive(Accounts)]
 pub struct CancelListing<'info> {
     #[account(
         mut,
-        seeds = [ServiceListing::SEED, &listing.listing_id.to_le_bytes()],
+        seeds = [ListingState::SEED, &listing.listing_id.to_le_bytes()],
         bump = listing.bump,
         has_one = provider,
         constraint = listing.status == ListingStatus::Active @ MarketplaceError::InvalidListingStatus,
     )]
-    pub listing: Account<'info, ServiceListing>,
+    pub listing: Account<'info, ListingState>,
     pub provider: Signer<'info>,
 }
 

@@ -1,5 +1,5 @@
 {
-  "address": "mktbAjZFEYv74JWNkrtetfDWRSCftriTxstGUPHfvD3",
+  "address": "mktPTwEAGZTU4Saaz73gQr88XAdrMkDQebJA7xYMv4y",
   "metadata": {
     "name": "marketplace",
     "version": "0.1.0",
@@ -40,7 +40,7 @@
               {
                 "kind": "account",
                 "path": "listing.listing_id",
-                "account": "ServiceListing"
+                "account": "ListingState"
               }
             ]
           }
@@ -111,7 +111,35 @@
               {
                 "kind": "account",
                 "path": "listing.listing_id",
-                "account": "ServiceListing"
+                "account": "ListingState"
+              }
+            ]
+          }
+        },
+        {
+          "name": "auction_private",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  108,
+                  105,
+                  115,
+                  116,
+                  105,
+                  110,
+                  103,
+                  45,
+                  115,
+                  101,
+                  99
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "listing.listing_id",
+                "account": "ListingState"
               }
             ]
           }
@@ -312,6 +340,35 @@
           }
         },
         {
+          "name": "listing_auction_private",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  108,
+                  105,
+                  115,
+                  116,
+                  105,
+                  110,
+                  103,
+                  45,
+                  115,
+                  101,
+                  99
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "marketplace.listing_count",
+                "account": "MarketplaceConfig"
+              }
+            ]
+          }
+        },
+        {
           "name": "escrow_vault",
           "writable": true,
           "pda": {
@@ -369,31 +426,6 @@
           }
         },
         {
-          "name": "profile",
-          "writable": true,
-          "pda": {
-            "seeds": [
-              {
-                "kind": "const",
-                "value": [
-                  112,
-                  114,
-                  111,
-                  118,
-                  105,
-                  100,
-                  101,
-                  114
-                ]
-              },
-              {
-                "kind": "account",
-                "path": "provider"
-              }
-            ]
-          }
-        },
-        {
           "name": "provider",
           "writable": true,
           "signer": true
@@ -402,7 +434,7 @@
           "name": "mint"
         },
         {
-          "name": "listing_permission",
+          "name": "private_permission",
           "writable": true
         },
         {
@@ -472,9 +504,12 @@
           }
         },
         {
-          "name": "provider",
+          "name": "payer",
           "writable": true,
           "signer": true
+        },
+        {
+          "name": "provider"
         },
         {
           "name": "system_program",
@@ -527,36 +562,36 @@
               "value": [
                 11,
                 119,
-                46,
-                123,
-                231,
-                127,
-                232,
-                193,
-                194,
-                76,
-                207,
-                241,
-                98,
-                83,
-                12,
-                52,
-                136,
-                86,
-                13,
-                160,
-                74,
-                198,
-                46,
+                45,
+                122,
+                26,
+                67,
                 169,
-                141,
-                138,
-                127,
-                171,
-                109,
-                213,
-                115,
-                30
+                102,
+                151,
+                244,
+                216,
+                187,
+                65,
+                137,
+                139,
+                119,
+                214,
+                58,
+                100,
+                187,
+                116,
+                229,
+                163,
+                211,
+                211,
+                85,
+                13,
+                66,
+                132,
+                106,
+                243,
+                202
               ]
             }
           }
@@ -642,7 +677,7 @@
         },
         {
           "name": "owner_program",
-          "address": "mktbAjZFEYv74JWNkrtetfDWRSCftriTxstGUPHfvD3"
+          "address": "mktPTwEAGZTU4Saaz73gQr88XAdrMkDQebJA7xYMv4y"
         },
         {
           "name": "delegation_program",
@@ -694,7 +729,7 @@
               {
                 "kind": "account",
                 "path": "listing.listing_id",
-                "account": "ServiceListing"
+                "account": "ListingState"
               }
             ]
           }
@@ -801,7 +836,7 @@
         },
         {
           "name": "this_program",
-          "address": "mktbAjZFEYv74JWNkrtetfDWRSCftriTxstGUPHfvD3"
+          "address": "mktPTwEAGZTU4Saaz73gQr88XAdrMkDQebJA7xYMv4y"
         },
         {
           "name": "validator"
@@ -980,7 +1015,35 @@
               {
                 "kind": "account",
                 "path": "listing.listing_id",
-                "account": "ServiceListing"
+                "account": "ListingState"
+              }
+            ]
+          }
+        },
+        {
+          "name": "auction_private",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  108,
+                  105,
+                  115,
+                  116,
+                  105,
+                  110,
+                  103,
+                  45,
+                  115,
+                  101,
+                  99
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "listing.listing_id",
+                "account": "ListingState"
               }
             ]
           }
@@ -1006,7 +1069,7 @@
               {
                 "kind": "account",
                 "path": "listing.provider",
-                "account": "ServiceListing"
+                "account": "ListingState"
               }
             ]
           }
@@ -1086,7 +1149,36 @@
               {
                 "kind": "account",
                 "path": "listing.listing_id",
-                "account": "ServiceListing"
+                "account": "ListingState"
+              }
+            ]
+          }
+        },
+        {
+          "name": "auction_private",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  108,
+                  105,
+                  115,
+                  116,
+                  105,
+                  110,
+                  103,
+                  45,
+                  115,
+                  101,
+                  99
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "listing.listing_id",
+                "account": "ListingState"
               }
             ]
           }
@@ -1292,7 +1384,35 @@
               {
                 "kind": "account",
                 "path": "listing.listing_id",
-                "account": "ServiceListing"
+                "account": "ListingState"
+              }
+            ]
+          }
+        },
+        {
+          "name": "auction_private",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  108,
+                  105,
+                  115,
+                  116,
+                  105,
+                  110,
+                  103,
+                  45,
+                  115,
+                  101,
+                  99
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "listing.listing_id",
+                "account": "ListingState"
               }
             ]
           }
@@ -1355,7 +1475,7 @@
               {
                 "kind": "account",
                 "path": "listing.listing_id",
-                "account": "ServiceListing"
+                "account": "ListingState"
               }
             ]
           }
@@ -1503,7 +1623,7 @@
               {
                 "kind": "account",
                 "path": "listing.listing_id",
-                "account": "ServiceListing"
+                "account": "ListingState"
               }
             ]
           }
@@ -1528,6 +1648,32 @@
         182,
         8,
         3
+      ]
+    },
+    {
+      "name": "ListingAuctionPrivate",
+      "discriminator": [
+        152,
+        242,
+        124,
+        72,
+        196,
+        220,
+        54,
+        177
+      ]
+    },
+    {
+      "name": "ListingState",
+      "discriminator": [
+        88,
+        16,
+        97,
+        53,
+        198,
+        205,
+        24,
+        41
       ]
     },
     {
@@ -1567,19 +1713,6 @@
         136,
         163,
         226
-      ]
-    },
-    {
-      "name": "ServiceListing",
-      "discriminator": [
-        117,
-        173,
-        54,
-        52,
-        146,
-        147,
-        124,
-        211
       ]
     }
   ],
@@ -1932,6 +2065,111 @@
       }
     },
     {
+      "name": "ListingAuctionPrivate",
+      "docs": [
+        "Sealed Vickrey outcome: winning `SealedBid` PDA and price fields.",
+        "MagicBlock permission is created for this PDA in `create_listing`."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "listing_id",
+            "type": "u64"
+          },
+          {
+            "name": "winning_bid",
+            "docs": [
+              "SealedBid PDA of the current winning bid."
+            ],
+            "type": {
+              "option": "pubkey"
+            }
+          },
+          {
+            "name": "winning_price",
+            "type": "u64"
+          },
+          {
+            "name": "second_highest_bid",
+            "type": "u64"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
+      "name": "ListingState",
+      "docs": [
+        "Public listing and auction data (searchable, timings, `bid_count`, copy).",
+        "Escrow ATA authority is this PDA. Not permissioned."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "listing_id",
+            "type": "u64"
+          },
+          {
+            "name": "mint",
+            "type": "pubkey"
+          },
+          {
+            "name": "provider",
+            "type": "pubkey"
+          },
+          {
+            "name": "title",
+            "type": "string"
+          },
+          {
+            "name": "description",
+            "type": "string"
+          },
+          {
+            "name": "category",
+            "type": "string"
+          },
+          {
+            "name": "min_bid",
+            "type": "u64"
+          },
+          {
+            "name": "auction_duration",
+            "type": "i64"
+          },
+          {
+            "name": "delivery_timeframe",
+            "type": "i64"
+          },
+          {
+            "name": "auction_start",
+            "type": "i64"
+          },
+          {
+            "name": "status",
+            "type": {
+              "defined": {
+                "name": "ListingStatus"
+              }
+            }
+          },
+          {
+            "name": "bid_count",
+            "type": "u16"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
       "name": "ListingStatus",
       "type": {
         "kind": "enum",
@@ -2019,10 +2257,6 @@
             "type": "u32"
           },
           {
-            "name": "services_listed",
-            "type": "u32"
-          },
-          {
             "name": "services_completed",
             "type": "u32"
           },
@@ -2070,87 +2304,38 @@
           }
         ]
       }
+    }
+  ],
+  "constants": [
+    {
+      "name": "BID_DETAILS_SEED",
+      "type": "bytes",
+      "value": "[98, 105, 100, 45, 100, 101, 116, 97, 105, 108, 115]"
     },
     {
-      "name": "ServiceListing",
-      "type": {
-        "kind": "struct",
-        "fields": [
-          {
-            "name": "listing_id",
-            "type": "u64"
-          },
-          {
-            "name": "mint",
-            "type": "pubkey"
-          },
-          {
-            "name": "provider",
-            "type": "pubkey"
-          },
-          {
-            "name": "title",
-            "type": "string"
-          },
-          {
-            "name": "description",
-            "type": "string"
-          },
-          {
-            "name": "category",
-            "type": "string"
-          },
-          {
-            "name": "min_bid",
-            "type": "u64"
-          },
-          {
-            "name": "auction_duration",
-            "type": "i64"
-          },
-          {
-            "name": "delivery_timeframe",
-            "type": "i64"
-          },
-          {
-            "name": "auction_start",
-            "type": "i64"
-          },
-          {
-            "name": "status",
-            "type": {
-              "defined": {
-                "name": "ListingStatus"
-              }
-            }
-          },
-          {
-            "name": "winning_bid",
-            "docs": [
-              "SealedBid account pubkey for the winning bid (set in `resolve_auction`)."
-            ],
-            "type": {
-              "option": "pubkey"
-            }
-          },
-          {
-            "name": "winning_price",
-            "type": "u64"
-          },
-          {
-            "name": "second_highest_bid",
-            "type": "u64"
-          },
-          {
-            "name": "bid_count",
-            "type": "u16"
-          },
-          {
-            "name": "bump",
-            "type": "u8"
-          }
-        ]
-      }
+      "name": "BID_SEED",
+      "type": "bytes",
+      "value": "[98, 105, 100]"
+    },
+    {
+      "name": "LISTING_AUCTION_PRIVATE_SEED",
+      "type": "bytes",
+      "value": "[108, 105, 115, 116, 105, 110, 103, 45, 115, 101, 99]"
+    },
+    {
+      "name": "LISTING_SEED",
+      "type": "bytes",
+      "value": "[108, 105, 115, 116, 105, 110, 103]"
+    },
+    {
+      "name": "MARKETPLACE_SEED",
+      "type": "bytes",
+      "value": "[109, 97, 114, 107, 101, 116, 112, 108, 97, 99, 101]"
+    },
+    {
+      "name": "PROVIDER_SEED",
+      "type": "bytes",
+      "value": "[112, 114, 111, 118, 105, 100, 101, 114]"
     }
   ]
 }

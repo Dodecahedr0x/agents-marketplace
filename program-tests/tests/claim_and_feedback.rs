@@ -18,12 +18,10 @@ fn setup_resolved_auction_with_bid(
     delivery_secs: i64,
     auction_secs: i64,
 ) -> (Pubkey, Pubkey) {
-    let (profile, _) = provider_pda(&payer.pubkey());
     let (listing_pk, _) = listing_pda(0);
     create_listing_ix(
         svm,
         payer,
-        profile,
         mint,
         0,
         marketplace::instructions::CreateListingArgs {
@@ -57,7 +55,7 @@ fn setup_resolved_auction_with_bid(
         svm, bidder, listing_pk, bid_pk, bidder_ata, mint, 10_000_000,
     )
     .unwrap();
-    let listing = decode_listing(&svm.get_account(&listing_pk).unwrap().data);
+    let listing = decode_listing_state(&svm.get_account(&listing_pk).unwrap().data);
     set_unix_timestamp(svm, listing.auction_start + listing.auction_duration + 1);
     resolve_listing_ix(svm, payer, listing_pk).unwrap();
     (listing_pk, bid_pk)
@@ -87,7 +85,7 @@ fn claim_after_delivery_deadline_pays_provider_minus_fee() {
     let (listing_pk, _) =
         setup_resolved_auction_with_bid(&mut svm, &payer, &bidder, mint, 5_000, 1_000);
 
-    let listing = decode_listing(&svm.get_account(&listing_pk).unwrap().data);
+    let listing = decode_listing_state(&svm.get_account(&listing_pk).unwrap().data);
     assert_eq!(
         listing.status,
         marketplace::state::ListingStatus::AwaitingDelivery
@@ -100,7 +98,7 @@ fn claim_after_delivery_deadline_pays_provider_minus_fee() {
 
     claim_ix(&mut svm, &payer, listing_pk, mint).unwrap();
 
-    let listing = decode_listing(&svm.get_account(&listing_pk).unwrap().data);
+    let listing = decode_listing_state(&svm.get_account(&listing_pk).unwrap().data);
     assert_eq!(listing.status, marketplace::state::ListingStatus::Completed);
 
     let provider_ata = get_associated_token_address_with_program_id(
@@ -145,7 +143,7 @@ fn claim_fails_before_delivery_deadline() {
     let (listing_pk, _) =
         setup_resolved_auction_with_bid(&mut svm, &payer, &bidder, mint, 50_000, 1_000);
 
-    let listing = decode_listing(&svm.get_account(&listing_pk).unwrap().data);
+    let listing = decode_listing_state(&svm.get_account(&listing_pk).unwrap().data);
     let deadline = listing.auction_start + listing.auction_duration + listing.delivery_timeframe;
     set_unix_timestamp(&mut svm, deadline - 1);
 
@@ -203,7 +201,7 @@ fn leave_feedback_after_completion_updates_profile() {
 
     let (listing_pk, bid_pk) =
         setup_resolved_auction_with_bid(&mut svm, &payer, &bidder, mint, 5_000, 1_000);
-    let listing = decode_listing(&svm.get_account(&listing_pk).unwrap().data);
+    let listing = decode_listing_state(&svm.get_account(&listing_pk).unwrap().data);
     set_unix_timestamp(
         &mut svm,
         listing.auction_start + listing.auction_duration + listing.delivery_timeframe + 1,
@@ -242,7 +240,7 @@ fn leave_feedback_rejects_score_out_of_range() {
 
     let (listing_pk, bid_pk) =
         setup_resolved_auction_with_bid(&mut svm, &payer, &bidder, mint, 5_000, 1_000);
-    let listing = decode_listing(&svm.get_account(&listing_pk).unwrap().data);
+    let listing = decode_listing_state(&svm.get_account(&listing_pk).unwrap().data);
     set_unix_timestamp(
         &mut svm,
         listing.auction_start + listing.auction_duration + listing.delivery_timeframe + 1,

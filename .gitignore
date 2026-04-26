@@ -3,6 +3,7 @@ target/
 .pnp.cjs
 .pnp.loader.mjs
 .yarn/
+.serena/
 node_modules/
 dist/
 .anchor/
