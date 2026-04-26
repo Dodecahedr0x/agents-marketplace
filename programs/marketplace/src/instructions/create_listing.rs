@@ -6,7 +6,7 @@ use ephemeral_rollups_sdk::access_control::structs::{Member, MembersArgs};
 use ephemeral_rollups_sdk::consts::PERMISSION_PROGRAM_ID;
 
 use crate::errors::MarketplaceError;
-use crate::state::{ListingStatus, MarketplaceConfig, ProviderProfile, ServiceListing};
+use crate::state::{ListingAuctionPrivate, ListingState, ListingStatus, MarketplaceConfig};
 
 #[derive(AnchorSerialize, AnchorDeserialize, Clone, Debug)]
 pub struct CreateListingArgs {
@@ -30,11 +30,19 @@ pub struct CreateListing<'info> {
     #[account(
         init,
         payer = provider,
-        space = 8 + ServiceListing::INIT_SPACE,
-        seeds = [ServiceListing::SEED, &marketplace.listing_count.to_le_bytes()],
+        space = 8 + ListingState::INIT_SPACE,
+        seeds = [ListingState::SEED, &marketplace.listing_count.to_le_bytes()],
         bump,
     )]
-    pub listing: Account<'info, ServiceListing>,
+    pub listing: Account<'info, ListingState>,
+    #[account(
+        init,
+        payer = provider,
+        space = 8 + ListingAuctionPrivate::INIT_SPACE,
+        seeds = [ListingAuctionPrivate::SEED, &marketplace.listing_count.to_le_bytes()],
+        bump,
+    )]
+    pub listing_auction_private: Account<'info, ListingAuctionPrivate>,
     #[account(
         init,
         payer = provider,
@@ -43,19 +51,12 @@ pub struct CreateListing<'info> {
         associated_token::token_program = token_program,
     )]
     pub escrow_vault: Account<'info, TokenAccount>,
-    #[account(
-        mut,
-        seeds = [ProviderProfile::SEED, provider.key().as_ref()],
-        bump = profile.bump,
-        constraint = profile.provider == provider.key() @ MarketplaceError::UnauthorizedProvider,
-    )]
-    pub profile: Account<'info, ProviderProfile>,
     #[account(mut)]
     pub provider: Signer<'info>,
     pub mint: Account<'info, Mint>,
-    /// CHECK: Permission PDA for this listing, derived by the Permission Program.
+    /// CHECK: Permission PDA for `listing_auction_private`, derived by the Permission Program.
     #[account(mut)]
-    pub listing_permission: UncheckedAccount<'info>,
+    pub private_permission: UncheckedAccount<'info>,
     /// CHECK: Permission program
     #[account(address = PERMISSION_PROGRAM_ID)]
     pub permission_program: UncheckedAccount<'info>,
@@ -86,7 +87,7 @@ pub fn create_listing(ctx: Context<CreateListing>, args: CreateListingArgs) -> R
     let listing_id = marketplace.listing_count;
 
     let listing = &mut ctx.accounts.listing;
-    listing.listing_id = marketplace.listing_count;
+    listing.listing_id = listing_id;
     listing.mint = ctx.accounts.mint.key();
     listing.provider = ctx.accounts.provider.key();
     listing.title = args.title;
@@ -97,39 +98,46 @@ pub fn create_listing(ctx: Context<CreateListing>, args: CreateListingArgs) -> R
     listing.delivery_timeframe = args.delivery_timeframe;
     listing.auction_start = args.start_time;
     listing.status = ListingStatus::Active;
-    listing.winning_bid = None;
-    listing.winning_price = 0;
     listing.bid_count = 0;
     listing.bump = ctx.bumps.listing;
+
+    {
+        let p = &mut ctx.accounts.listing_auction_private;
+        p.listing_id = listing_id;
+        p.winning_bid = None;
+        p.winning_price = 0;
+        p.second_highest_bid = 0;
+        p.bump = ctx.bumps.listing_auction_private;
+    }
 
     marketplace.listing_count = listing_id
         .checked_add(1)
         .ok_or(MarketplaceError::ArithmeticOverflow)?;
 
-    let profile = &mut ctx.accounts.profile;
-    profile.services_listed = profile
-        .services_listed
-        .checked_add(1)
-        .ok_or(MarketplaceError::ArithmeticOverflow)?;
-
-    let listing_seeds: &[&[u8]] = &[
-        ServiceListing::SEED,
+    let private_bump = ctx.accounts.listing_auction_private.bump;
+    let provider_pk = ctx.accounts.listing.provider;
+    let private_seeds: &[&[u8]] = &[
+        ListingAuctionPrivate::SEED,
         &listing_id.to_le_bytes(),
-        &[listing.bump],
+        &[private_bump],
     ];
     CreatePermissionCpiBuilder::new(&ctx.accounts.permission_program)
-        .permissioned_account(&listing.to_account_info())
-        .permission(&ctx.accounts.listing_permission)
+        .permissioned_account(&ctx.accounts.listing_auction_private.to_account_info())
+        .permission(&ctx.accounts.private_permission)
         .payer(&ctx.accounts.provider)
         .system_program(&ctx.accounts.system_program)
         .args(MembersArgs {
             members: Some(vec![Member {
                 flags: 0,
-                pubkey: listing.provider,
+                pubkey: provider_pk,
             }]),
         })
-        .invoke_signed(&[listing_seeds])?;
+        .invoke_signed(&[private_seeds])?;
 
-    msg!("Listing {} created: {}", listing_id, listing.title);
+    msg!(
+        "Listing {} created: {}",
+        listing_id,
+        ctx.accounts.listing.title
+    );
     Ok(())
 }

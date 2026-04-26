@@ -3,6 +3,36 @@
 version = 4
 
 [[package]]
+name = "actions-auction-cli"
+version = "0.1.0"
+dependencies = [
+ "anchor-lang",
+ "anchor-spl",
+ "anyhow",
+ "assert_cmd",
+ "borsh 0.10.4",
+ "bs58",
+ "clap",
+ "dirs",
+ "ephemeral-rollups-sdk",
+ "futures-util",
+ "marketplace",
+ "predicates",
+ "regex",
+ "reqwest",
+ "serde",
+ "serde_json",
+ "serial_test",
+ "solana-client",
+ "solana-sdk",
+ "spl-associated-token-account 6.0.0",
+ "spl-token 7.0.0",
+ "tempfile",
+ "tokio",
+ "toml 0.8.23",
+]
+
+[[package]]
 name = "adler2"
 version = "2.0.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -56,36 +86,6 @@ dependencies = [
  "solana-pubkey 2.4.0",
  "solana-sha256-hasher 2.3.0",
  "solana-svm-feature-set",
-]
-
-[[package]]
-name = "agents-marketplace-cli"
-version = "0.1.0"
-dependencies = [
- "anchor-lang",
- "anchor-spl",
- "anyhow",
- "assert_cmd",
- "borsh 0.10.4",
- "bs58",
- "clap",
- "dirs",
- "ephemeral-rollups-sdk",
- "futures-util",
- "marketplace",
- "predicates",
- "regex",
- "reqwest",
- "serde",
- "serde_json",
- "serial_test",
- "solana-client",
- "solana-sdk",
- "spl-associated-token-account 6.0.0",
- "spl-token 7.0.0",
- "tempfile",
- "tokio",
- "toml 0.8.23",
 ]
 
 [[package]]

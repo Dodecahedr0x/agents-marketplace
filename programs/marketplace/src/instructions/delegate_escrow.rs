@@ -2,18 +2,18 @@ use anchor_lang::prelude::{instruction::Instruction, program::invoke, *};
 use anchor_spl::token::{Mint, Token, TokenAccount};
 use ephemeral_rollups_sdk::consts::DELEGATION_PROGRAM_ID;
 
-use crate::state::ServiceListing;
+use crate::state::ListingState;
 
 const ESPL_ID: Pubkey = pubkey!("SPLxh1LVZzEkX99H6rqYizhytLWPZVV296zyYDPagv2");
 
 #[derive(Accounts)]
 pub struct DelegateEscrow<'info> {
     #[account(
-        seeds = [ServiceListing::SEED, &listing.listing_id.to_le_bytes()],
+        seeds = [ListingState::SEED, &listing.listing_id.to_le_bytes()],
         bump = listing.bump,
         has_one = mint,
     )]
-    pub listing: Account<'info, ServiceListing>,
+    pub listing: Account<'info, ListingState>,
     #[account(
         mut,
         associated_token::mint = mint,

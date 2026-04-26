@@ -20,7 +20,6 @@ pub async fn execute() -> anyhow::Result<()> {
 
             println!("Provider Profile");
             println!("  Address: {}", profile.provider);
-            println!("  Services Listed: {}", profile.services_listed);
             println!("  Services Completed: {}", profile.services_completed);
             println!("  Total Score: {}", profile.total_score);
             println!("  Ratings: {}", profile.rating_count);
@@ -31,7 +30,7 @@ pub async fn execute() -> anyhow::Result<()> {
         }
         Err(_) => {
             println!("No provider profile found for {}.", provider);
-            println!("Create one with: agents-marketplace-cli create-profile");
+            println!("Create one with: actions-auction-cli create-profile");
         }
     }
 

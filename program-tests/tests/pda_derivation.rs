@@ -2,10 +2,10 @@
 
 use solana_address::Address;
 
+mod common;
+
 fn program_id() -> Address {
-    "59t7J7LuWxUd1unwkFvGZ7A13bxeFoGKLdpZJujXJARK"
-        .parse()
-        .unwrap()
+    common::program_id().to_bytes().into()
 }
 
 #[test]
@@ -38,8 +38,7 @@ fn bid_meta_pda_uses_bid_account_pubkey() {
         &[b"bid", bidder.as_ref(), &nonce.to_le_bytes()],
         &program_id(),
     );
-    let (meta, _) =
-        Address::find_program_address(&[b"bid_meta", bid_pda.as_ref()], &program_id());
+    let (meta, _) = Address::find_program_address(&[b"bid_meta", bid_pda.as_ref()], &program_id());
     let (other, _) = Address::find_program_address(
         &[b"bid_meta", Address::new_unique().as_ref()],
         &program_id(),
@@ -50,13 +49,9 @@ fn bid_meta_pda_uses_bid_account_pubkey() {
 #[test]
 fn listing_and_escrow_differ_for_same_numeric_id() {
     let id = 5u64;
-    let (listing, _) = Address::find_program_address(
-        &[&b"listing"[..], &id.to_le_bytes()[..]],
-        &program_id(),
-    );
-    let (escrow, _) = Address::find_program_address(
-        &[&b"escrow"[..], &id.to_le_bytes()[..]],
-        &program_id(),
-    );
+    let (listing, _) =
+        Address::find_program_address(&[&b"listing"[..], &id.to_le_bytes()[..]], &program_id());
+    let (escrow, _) =
+        Address::find_program_address(&[&b"escrow"[..], &id.to_le_bytes()[..]], &program_id());
     assert_ne!(listing, escrow);
 }

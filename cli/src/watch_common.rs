@@ -2,11 +2,32 @@
 
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use marketplace::state::ServiceListing;
+use marketplace::state::ListingAuctionPrivate;
+use marketplace::state::ListingState;
 use serde::Serialize;
+use solana_client::rpc_client::RpcClient;
 use solana_sdk::pubkey::Pubkey;
 
-use crate::suggested_action::{action_audience, ActionAudience, suggested_action};
+use crate::suggested_action::{action_audience, suggested_action, ActionAudience};
+use crate::utils;
+use anchor_lang::AccountDeserialize;
+
+/// Permissioned PDA: `["listing-sec", listing_id LE]`.
+pub fn fetch_auction_private(
+    rpc: &RpcClient,
+    program_id: &Pubkey,
+    listing_id: u64,
+) -> Option<ListingAuctionPrivate> {
+    let (pda, _) =
+        Pubkey::find_program_address(&[b"listing-sec", &listing_id.to_le_bytes()], program_id);
+    let data = rpc.get_account_data(&pda).ok()?;
+    ListingAuctionPrivate::try_deserialize(&mut &data[..]).ok()
+}
+
+/// Resolve `SealedBid.bidder` for the winning `SealedBid` PDA when the account is on RPC.
+pub fn winning_bidder_for(rpc: &RpcClient, winning_bid: Option<Pubkey>) -> Option<Pubkey> {
+    winning_bid.and_then(|wb| utils::fetch_winning_bidder(rpc, &wb).ok())
+}
 
 #[derive(Clone, Copy, Debug, clap::ValueEnum, Serialize)]
 #[clap(rename_all = "kebab-case")]
@@ -48,16 +69,18 @@ pub fn should_emit(role: Option<WatchRoleFilter>, audience: ActionAudience) -> b
     }
 }
 
-/// Emit a watch line with role filtering.
+/// Emit a watch line with role filtering. Pass `SealedBid.bidder` for
+/// `listing.winning_bid` when available (e.g. from [`crate::utils::fetch_winning_bidder`]).
 pub fn maybe_emit_line(
     role: Option<WatchRoleFilter>,
-    listing: &ServiceListing,
+    listing: &ListingState,
     now: i64,
     self_key: Option<Pubkey>,
+    winning_bidder: Option<Pubkey>,
     kind: &str,
     extra: serde_json::Value,
 ) {
-    let a = suggested_action(listing, now, self_key.as_ref());
+    let a = suggested_action(listing, now, self_key.as_ref(), winning_bidder);
     let aud = action_audience(listing, a);
     if !should_emit(role, aud) {
         return;

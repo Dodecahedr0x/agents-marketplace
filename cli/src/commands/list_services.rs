@@ -3,7 +3,7 @@ use std::str::FromStr;
 use anchor_lang::AccountDeserialize;
 use anyhow::Context;
 use clap::{Args, ValueEnum};
-use marketplace::state::ServiceListing;
+use marketplace::state::{ListingAuctionPrivate, ListingState};
 use serde::Serialize;
 use solana_sdk::pubkey::Pubkey;
 
@@ -51,8 +51,9 @@ struct ListingRow {
     provider: String,
     bid_count: u16,
     auction_start: i64,
+    auction_duration: i64,
     auction_end: i64,
-    winner: Option<String>,
+    winning_bidder: Option<String>,
     winning_bid: Option<String>,
     winning_price_micro: u64,
 }
@@ -82,20 +83,24 @@ pub async fn execute(args: ListServicesArgs) -> anyhow::Result<()> {
         return Ok(());
     }
 
-    let mut raw: Vec<(ServiceListing, String)> = Vec::new();
+    let mut raw: Vec<(ListingState, ListingAuctionPrivate, String)> = Vec::new();
 
     for i in 0..marketplace.listing_count {
-        let (listing_pda, _) = Pubkey::find_program_address(
-            &[b"listing", &i.to_le_bytes()],
-            &program_id,
-        );
+        let (listing_pda, _) =
+            Pubkey::find_program_address(&[b"listing", &i.to_le_bytes()], &program_id);
+        let (private_pda, _) =
+            Pubkey::find_program_address(&[b"listing-sec", &i.to_le_bytes()], &program_id);
 
-        let Ok(data) = client.get_account_data(&listing_pda) else {
+        let (Ok(state_data), Ok(priv_data)) = (
+            client.get_account_data(&listing_pda),
+            client.get_account_data(&private_pda),
+        ) else {
             continue;
         };
-        let Ok(listing) =
-            marketplace::state::ServiceListing::try_deserialize(&mut &data[..])
-        else {
+        let (Ok(listing), Ok(auction_private)) = (
+            marketplace::state::ListingState::try_deserialize(&mut &state_data[..]),
+            marketplace::state::ListingAuctionPrivate::try_deserialize(&mut &priv_data[..]),
+        ) else {
             continue;
         };
         if let Some(pk) = provider_filter {
@@ -111,7 +116,9 @@ pub async fn execute(args: ListServicesArgs) -> anyhow::Result<()> {
         }
         if let Some(ref q) = args.search {
             let q = q.to_lowercase();
-            if !listing.title.to_lowercase().contains(&q) && !listing.description.to_lowercase().contains(&q) {
+            if !listing.title.to_lowercase().contains(&q)
+                && !listing.description.to_lowercase().contains(&q)
+            {
                 continue;
             }
         }
@@ -120,20 +127,29 @@ pub async fn execute(args: ListServicesArgs) -> anyhow::Result<()> {
                 continue;
             }
         }
-        raw.push((listing, status_s));
+        raw.push((listing, auction_private, status_s));
     }
 
     if let Some(s) = args.sort {
         match s {
-            ListSort::ListingId => raw.sort_by_key(|(l, _)| l.listing_id),
-            ListSort::AuctionEnd => raw.sort_by_key(|(l, _)| l.auction_end),
-            ListSort::AuctionEndDesc => raw.sort_by_key(|(l, _)| std::cmp::Reverse(l.auction_end)),
+            ListSort::ListingId => raw.sort_by_key(|(l, _, _)| l.listing_id),
+            ListSort::AuctionEnd => {
+                raw.sort_by_key(|(l, _, _)| utils::listing_auction_end(l));
+            }
+            ListSort::AuctionEndDesc => {
+                raw.sort_by_key(|(l, _, _)| std::cmp::Reverse(utils::listing_auction_end(l)))
+            }
         }
     }
 
-    let rows: Vec<ListingRow> = raw
-        .into_iter()
-        .map(|(listing, status_s)| ListingRow {
+    let mut rows: Vec<ListingRow> = Vec::new();
+    for (listing, auction_private, status_s) in raw {
+        let auction_end = utils::listing_auction_end(&listing);
+        let winning_bidder = auction_private
+            .winning_bid
+            .and_then(|wb| utils::fetch_winning_bidder(&client, &wb).ok())
+            .map(|p| p.to_string());
+        rows.push(ListingRow {
             listing_id: listing.listing_id,
             title: listing.title.clone(),
             description: listing.description.clone(),
@@ -143,12 +159,13 @@ pub async fn execute(args: ListServicesArgs) -> anyhow::Result<()> {
             provider: listing.provider.to_string(),
             bid_count: listing.bid_count,
             auction_start: listing.auction_start,
-            auction_end: listing.auction_end,
-            winner: listing.winner.map(|w| w.to_string()),
-            winning_bid: listing.winning_bid.map(|w| w.to_string()),
-            winning_price_micro: listing.winning_price,
-        })
-        .collect();
+            auction_duration: listing.auction_duration,
+            auction_end,
+            winning_bidder,
+            winning_bid: auction_private.winning_bid.map(|w| w.to_string()),
+            winning_price_micro: auction_private.winning_price,
+        });
+    }
 
     if args.json {
         println!("{}", serde_json::to_string_pretty(&rows)?);

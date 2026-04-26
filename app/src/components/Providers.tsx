@@ -1,5 +1,6 @@
 "use client";
 
+import "~/lib/bufferPolyfill";
 import type { ReactNode } from "react";
 import { WalletProviderWrapper } from "~/components/WalletProvider";
 

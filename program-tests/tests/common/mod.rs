@@ -18,7 +18,7 @@ use std::env;
 use std::path::PathBuf;
 
 pub fn program_id() -> Pubkey {
-    "59t7J7LuWxUd1unwkFvGZ7A13bxeFoGKLdpZJujXJARK"
+    "mktPTwEAGZTU4Saaz73gQr88XAdrMkDQebJA7xYMv4y"
         .parse()
         .unwrap()
 }
@@ -29,6 +29,10 @@ pub fn marketplace_pda() -> (Pubkey, u8) {
 
 pub fn listing_pda(id: u64) -> (Pubkey, u8) {
     Pubkey::find_program_address(&[b"listing", &id.to_le_bytes()], &program_id())
+}
+
+pub fn listing_auction_private_pda(id: u64) -> (Pubkey, u8) {
+    Pubkey::find_program_address(&[b"listing-sec", &id.to_le_bytes()], &program_id())
 }
 
 pub fn provider_pda(pk: &Pubkey) -> (Pubkey, u8) {
@@ -331,6 +335,7 @@ pub fn create_profile_ix(svm: &mut LiteSVM, payer: &Keypair) -> TransactionResul
     let (profile_pda, _) = provider_pda(&payer.pubkey());
     let accounts = marketplace::accounts::CreateProviderProfile {
         profile: profile_pda,
+        payer: payer.pubkey(),
         provider: payer.pubkey(),
         system_program: system_program::ID,
     }
@@ -347,24 +352,24 @@ pub fn create_profile_ix(svm: &mut LiteSVM, payer: &Keypair) -> TransactionResul
 pub fn create_listing_ix(
     svm: &mut LiteSVM,
     payer: &Keypair,
-    profile_pda: Pubkey,
     mint: Pubkey,
     listing_id: u64,
     args: marketplace::instructions::CreateListingArgs,
 ) -> TransactionResult {
     let (mkt_pda, _) = marketplace_pda();
     let (listing_pk, _) = listing_pda(listing_id);
+    let (listing_auction_private_pk, _) = listing_auction_private_pda(listing_id);
     let escrow_vault =
         get_associated_token_address_with_program_id(&listing_pk, &mint, &spl_token_interface::ID);
-    let (listing_perm, _) = permission_pda(&listing_pk);
+    let (private_perm, _) = permission_pda(&listing_auction_private_pk);
     let accounts = marketplace::accounts::CreateListing {
         marketplace: mkt_pda,
         listing: listing_pk,
+        listing_auction_private: listing_auction_private_pk,
         escrow_vault: escrow_vault,
-        profile: profile_pda,
         provider: payer.pubkey(),
         mint: mint,
-        listing_permission: listing_perm,
+        private_permission: private_perm,
         permission_program: permission_program_id(),
         token_program: spl_token_interface::ID,
         associated_token_program: spl_associated_token_account_interface::program::ID,
@@ -411,11 +416,15 @@ pub fn place_bid_ix(
     amount: u64,
 ) -> TransactionResult {
     let (mkt_pda, _) = marketplace_pda();
+    let listing_acc = svm.get_account(&listing_pk).unwrap();
+    let st = decode_listing_state(&listing_acc.data);
+    let (auction_private_pk, _) = listing_auction_private_pda(st.listing_id);
     let escrow_vault =
         get_associated_token_address_with_program_id(&listing_pk, &mint, &spl_token_interface::ID);
     let accounts = marketplace::accounts::PlaceBid {
         marketplace: mkt_pda,
         listing: listing_pk,
+        auction_private: auction_private_pk,
         bid: bid_pk,
         bidder_token_account: bidder_ata,
         escrow_vault: escrow_vault,
@@ -439,8 +448,11 @@ pub fn resolve_listing_ix(
     payer: &Keypair,
     listing_pk: Pubkey,
 ) -> TransactionResult {
+    let st = decode_listing_state(&svm.get_account(&listing_pk).expect("listing account").data);
+    let (auction_private_pk, _) = listing_auction_private_pda(st.listing_id);
     let accounts = marketplace::accounts::ResolveListing {
         listing: listing_pk,
+        auction_private: auction_private_pk,
     }
     .to_account_metas(None);
     let data = marketplace::instruction::ResolveListing {}.data();
@@ -467,9 +479,12 @@ pub fn claim_ix(
         &mint,
         &spl_token_interface::ID,
     );
+    let st = decode_listing_state(&svm.get_account(&listing_pk).expect("listing account").data);
+    let (auction_private_pk, _) = listing_auction_private_pda(st.listing_id);
     let accounts = marketplace::accounts::Claim {
         marketplace: mkt_pda,
         listing: listing_pk,
+        auction_private: auction_private_pk,
         mint: mint,
         escrow_vault: escrow_vault,
         provider_token_account: provider_ata,
@@ -494,10 +509,12 @@ pub fn leave_feedback_ix(
     score: u8,
 ) -> TransactionResult {
     let listing_acc = svm.get_account(&listing_pk).unwrap();
-    let listing = decode_listing(&listing_acc.data);
+    let listing = decode_listing_state(&listing_acc.data);
+    let (auction_private_pk, _) = listing_auction_private_pda(listing.listing_id);
     let (profile_pda, _) = provider_pda(&listing.provider);
     let accounts = marketplace::accounts::LeaveFeedback {
         listing: listing_pk,
+        auction_private: auction_private_pk,
         profile: profile_pda,
         bid: bid_pk,
         bidder: bidder.pubkey(),
@@ -545,8 +562,12 @@ pub fn decode_marketplace(data: &[u8]) -> marketplace::state::MarketplaceConfig 
     marketplace::state::MarketplaceConfig::try_deserialize(&mut &data[..]).unwrap()
 }
 
-pub fn decode_listing(data: &[u8]) -> marketplace::state::ServiceListing {
-    marketplace::state::ServiceListing::try_deserialize(&mut &data[..]).unwrap()
+pub fn decode_listing_state(data: &[u8]) -> marketplace::state::ListingState {
+    marketplace::state::ListingState::try_deserialize(&mut &data[..]).unwrap()
+}
+
+pub fn decode_listing_auction_private(data: &[u8]) -> marketplace::state::ListingAuctionPrivate {
+    marketplace::state::ListingAuctionPrivate::try_deserialize(&mut &data[..]).unwrap()
 }
 
 pub fn decode_bid(data: &[u8]) -> marketplace::state::SealedBid {

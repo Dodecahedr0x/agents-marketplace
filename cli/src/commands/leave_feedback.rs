@@ -15,6 +15,9 @@ pub struct LeaveFeedbackArgs {
     /// Score (1-5)
     #[arg(long)]
     pub score: u8,
+    /// SealedBid pubkey (defaults to `listing.winning_bid`)
+    #[arg(long)]
+    pub bid: Option<String>,
 }
 
 pub async fn execute(args: LeaveFeedbackArgs) -> anyhow::Result<()> {
@@ -24,22 +27,38 @@ pub async fn execute(args: LeaveFeedbackArgs) -> anyhow::Result<()> {
     let program_id = utils::program_id();
 
     let buyer = keypair.pubkey();
-    let (listing_pda, _) = Pubkey::find_program_address(
-        &[b"listing", &args.listing_id.to_le_bytes()],
+    let (listing_pda, _) =
+        Pubkey::find_program_address(&[b"listing", &args.listing_id.to_le_bytes()], &program_id);
+    let (auction_private_pda, _) = Pubkey::find_program_address(
+        &[b"listing-sec", &args.listing_id.to_le_bytes()],
         &program_id,
     );
 
     let listing_data = client.get_account_data(&listing_pda)?;
-    let listing: marketplace::state::ServiceListing =
+    let listing: marketplace::state::ListingState =
         anchor_lang::AccountDeserialize::try_deserialize(&mut &listing_data[..])?;
+
+    let private_data = client.get_account_data(&auction_private_pda)?;
+    let private: marketplace::state::ListingAuctionPrivate =
+        anchor_lang::AccountDeserialize::try_deserialize(&mut &private_data[..])?;
+
+    let bid_pk: Pubkey = match (&args.bid, private.winning_bid) {
+        (Some(s), _) => s.parse()?,
+        (None, Some(b)) => b,
+        (None, None) => {
+            anyhow::bail!("Pass --bid (SealedBid pubkey) or ensure listing has a winning bid")
+        }
+    };
 
     let (profile_pda, _) =
         Pubkey::find_program_address(&[b"provider", listing.provider.as_ref()], &program_id);
 
     let accounts = marketplace::accounts::LeaveFeedback {
         listing: listing_pda,
+        auction_private: auction_private_pda,
         profile: profile_pda,
-        buyer,
+        bid: bid_pk,
+        bidder: buyer,
     };
 
     let ix = Instruction {

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ConnectWalletButton } from "~/components/ConnectWalletButton";
+import { WalletBar } from "~/components/WalletBar";
 
 export function Navbar() {
   return (
@@ -17,8 +17,8 @@ export function Navbar() {
               >
                 ◈
               </span>{" "}
-              <span>Agents</span>{" "}
-              <span className="text-gray-400 font-semibold">Marketplace</span>
+              <span>Actions</span>{" "}
+              <span className="text-gray-400 font-semibold">Auction</span>
             </Link>
             <div className="hidden md:flex items-center gap-1">
               <Link href="/" className="nav-link px-2 py-1 rounded-md">
@@ -27,7 +27,10 @@ export function Navbar() {
               <Link href="/create" className="nav-link px-2 py-1 rounded-md">
                 List Service
               </Link>
-              <Link href="/my-listings" className="nav-link px-2 py-1 rounded-md">
+              <Link
+                href="/my-listings"
+                className="nav-link px-2 py-1 rounded-md"
+              >
                 My Listings
               </Link>
               <Link href="/my-bids" className="nav-link px-2 py-1 rounded-md">
@@ -39,7 +42,7 @@ export function Navbar() {
             </div>
           </div>
           <div className="relative z-[100] flex shrink-0 pl-2">
-            <ConnectWalletButton />
+            <WalletBar />
           </div>
         </div>
       </div>

@@ -12,13 +12,10 @@ fn resolve_with_no_bids_cancels_listing() {
     set_unix_timestamp(&mut svm, 1_700_000_000);
     let mint = create_usdc_mint(&mut svm, &payer);
     init_marketplace_ix(&mut svm, &payer, 250).unwrap();
-    create_profile_ix(&mut svm, &payer).unwrap();
-    let (profile, _) = provider_pda(&payer.pubkey());
     let (listing_pk, _) = listing_pda(0);
     create_listing_ix(
         &mut svm,
         &payer,
-        profile,
         mint,
         0,
         marketplace::instructions::CreateListingArgs {
@@ -33,13 +30,13 @@ fn resolve_with_no_bids_cancels_listing() {
     )
     .unwrap();
     start_auction_ix(&mut svm, &payer, listing_pk).unwrap();
-    let listing = decode_listing(&svm.get_account(&listing_pk).unwrap().data);
+    let listing = decode_listing_state(&svm.get_account(&listing_pk).unwrap().data);
     set_unix_timestamp(
         &mut svm,
         listing.auction_start + listing.auction_duration + 1,
     );
     resolve_listing_ix(&mut svm, &payer, listing_pk).unwrap();
-    let listing = decode_listing(&svm.get_account(&listing_pk).unwrap().data);
+    let listing = decode_listing_state(&svm.get_account(&listing_pk).unwrap().data);
     assert_eq!(listing.status, marketplace::state::ListingStatus::Cancelled);
 }
 
@@ -62,14 +59,11 @@ fn resolve_with_bids_sets_awaiting_delivery() {
     set_unix_timestamp(&mut svm, 1_700_000_000);
     let mint = create_usdc_mint(&mut svm, &payer);
     init_marketplace_ix(&mut svm, &payer, 250).unwrap();
-    create_profile_ix(&mut svm, &payer).unwrap();
-    let (profile, _) = provider_pda(&payer.pubkey());
     let (listing_pk, _) = listing_pda(0);
     let start_time = get_unix_timestamp(&svm);
     create_listing_ix(
         &mut svm,
         &payer,
-        profile,
         mint,
         0,
         marketplace::instructions::CreateListingArgs {
@@ -104,13 +98,13 @@ fn resolve_with_bids_sets_awaiting_delivery() {
     )
     .unwrap();
 
-    let listing = decode_listing(&svm.get_account(&listing_pk).unwrap().data);
+    let listing = decode_listing_state(&svm.get_account(&listing_pk).unwrap().data);
     set_unix_timestamp(
         &mut svm,
         listing.auction_start + listing.auction_duration + 1,
     );
     resolve_listing_ix(&mut svm, &payer, listing_pk).unwrap();
-    let listing = decode_listing(&svm.get_account(&listing_pk).unwrap().data);
+    let listing = decode_listing_state(&svm.get_account(&listing_pk).unwrap().data);
     assert_eq!(
         listing.status,
         marketplace::state::ListingStatus::AwaitingDelivery
@@ -123,13 +117,10 @@ fn resolve_fails_before_auction_end() {
     set_unix_timestamp(&mut svm, 1_700_000_000);
     let mint = create_usdc_mint(&mut svm, &payer);
     init_marketplace_ix(&mut svm, &payer, 250).unwrap();
-    create_profile_ix(&mut svm, &payer).unwrap();
-    let (profile, _) = provider_pda(&payer.pubkey());
     let (listing_pk, _) = listing_pda(0);
     create_listing_ix(
         &mut svm,
         &payer,
-        profile,
         mint,
         0,
         marketplace::instructions::CreateListingArgs {
@@ -144,7 +135,7 @@ fn resolve_fails_before_auction_end() {
     )
     .unwrap();
     start_auction_ix(&mut svm, &payer, listing_pk).unwrap();
-    let listing = decode_listing(&svm.get_account(&listing_pk).unwrap().data);
+    let listing = decode_listing_state(&svm.get_account(&listing_pk).unwrap().data);
     set_unix_timestamp(
         &mut svm,
         listing.auction_start + listing.auction_duration - 1,

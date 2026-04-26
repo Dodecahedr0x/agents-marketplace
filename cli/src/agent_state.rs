@@ -60,7 +60,7 @@ impl Default for BuyerAgentState {
 pub fn agent_state_path() -> PathBuf {
     dirs::config_dir()
         .unwrap_or_else(|| PathBuf::from("."))
-        .join("agents-marketplace")
+        .join("actions-auction")
         .join("buyer_agent_state.json")
 }
 
@@ -69,8 +69,7 @@ pub fn load_agent_state() -> anyhow::Result<BuyerAgentState> {
     if !path.exists() {
         return Ok(BuyerAgentState::default());
     }
-    let s = fs::read_to_string(&path)
-        .with_context(|| format!("read {}", path.display()))?;
+    let s = fs::read_to_string(&path).with_context(|| format!("read {}", path.display()))?;
     let st: BuyerAgentState =
         serde_json::from_str(&s).with_context(|| format!("parse {}", path.display()))?;
     Ok(st)

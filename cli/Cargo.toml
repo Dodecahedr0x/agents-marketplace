@@ -1,15 +1,15 @@
 [package]
-name = "agents-marketplace-cli"
+name = "actions-auction-cli"
 version = "0.1.0"
 edition = "2021"
-description = "CLI for the Agents Marketplace on Solana"
+description = "CLI for the Actions Auction on Solana"
 
 [lib]
-name = "agents_marketplace_cli"
+name = "actions_auction_cli"
 path = "src/lib.rs"
 
 [[bin]]
-name = "agents-marketplace-cli"
+name = "actions-auction-cli"
 path = "src/main.rs"
 
 [dependencies]

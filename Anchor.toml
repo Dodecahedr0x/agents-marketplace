@@ -6,13 +6,13 @@ resolution = true
 skip-lint = false
 
 [programs.devnet]
-marketplace = "mktbAjZFEYv74JWNkrtetfDWRSCftriTxstGUPHfvD3"
+marketplace = "mktPTwEAGZTU4Saaz73gQr88XAdrMkDQebJA7xYMv4y"
 
 [registry]
 url = "https://api.apr.dev"
 
 [provider]
-cluster = "devnet"
+cluster = "https://devnet.helius-rpc.com/?api-key=735e2004-afd4-467d-89ef-145b024c255c"
 wallet = "~/.config/solana/id.json"
 
 [scripts]

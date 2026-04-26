@@ -2,7 +2,6 @@ mod common;
 
 use common::*;
 use solana_program_pack::Pack;
-use solana_signer::Signer;
 use spl_associated_token_account_interface::address::get_associated_token_address_with_program_id;
 
 #[test]
@@ -10,9 +9,7 @@ fn start_auction_creates_escrow_and_opens_bidding() {
     let (mut svm, payer) = setup_svm();
     let usdc_mint = create_usdc_mint(&mut svm, &payer);
     init_marketplace_ix(&mut svm, &payer, 250).unwrap();
-    create_profile_ix(&mut svm, &payer).unwrap();
 
-    let (profile_pda, _) = provider_pda(&payer.pubkey());
     let (listing_pda, _) = listing_pda(0);
     let escrow_vault = get_associated_token_address_with_program_id(
         &listing_pda,
@@ -24,7 +21,6 @@ fn start_auction_creates_escrow_and_opens_bidding() {
     create_listing_ix(
         &mut svm,
         &payer,
-        profile_pda,
         usdc_mint,
         0,
         marketplace::instructions::CreateListingArgs {
@@ -41,7 +37,7 @@ fn start_auction_creates_escrow_and_opens_bidding() {
     start_auction_ix(&mut svm, &payer, listing_pda).unwrap();
 
     let listing_acc = svm.get_account(&listing_pda).unwrap();
-    let listing = decode_listing(&listing_acc.data);
+    let listing = decode_listing_state(&listing_acc.data);
     assert_eq!(
         listing.status,
         marketplace::state::ListingStatus::AuctionOpen

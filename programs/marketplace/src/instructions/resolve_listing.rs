@@ -1,17 +1,23 @@
 use anchor_lang::prelude::*;
 
 use crate::errors::MarketplaceError;
-use crate::state::{ListingStatus, ServiceListing};
+use crate::state::{ListingAuctionPrivate, ListingState, ListingStatus};
 
 #[derive(Accounts)]
 pub struct ResolveListing<'info> {
     #[account(
         mut,
-        seeds = [ServiceListing::SEED, &listing.listing_id.to_le_bytes()],
+        seeds = [ListingState::SEED, &listing.listing_id.to_le_bytes()],
         bump = listing.bump,
         constraint = listing.status == ListingStatus::AuctionOpen @ MarketplaceError::InvalidListingStatus,
     )]
-    pub listing: Account<'info, ServiceListing>,
+    pub listing: Account<'info, ListingState>,
+    #[account(
+        seeds = [ListingAuctionPrivate::SEED, &listing.listing_id.to_le_bytes()],
+        bump = auction_private.bump,
+        constraint = auction_private.listing_id == listing.listing_id,
+    )]
+    pub auction_private: Account<'info, ListingAuctionPrivate>,
 }
 
 pub fn resolve_listing(ctx: Context<ResolveListing>) -> Result<()> {
@@ -34,12 +40,13 @@ pub fn resolve_listing(ctx: Context<ResolveListing>) -> Result<()> {
     }
 
     listing.status = ListingStatus::AwaitingDelivery;
+    let ap = &ctx.accounts.auction_private;
 
     msg!(
         "Auction resolved for listing {}. Winner: {:?}, Vickrey price: {}",
         listing.listing_id,
-        listing.winning_bid,
-        listing.second_highest_bid,
+        ap.winning_bid,
+        ap.second_highest_bid,
     );
     Ok(())
 }

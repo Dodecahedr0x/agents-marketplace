@@ -1,6 +1,6 @@
 //! Derives a single "what should I do next?" label for automating agents.
 
-use marketplace::state::{ListingStatus, ServiceListing};
+use marketplace::state::{ListingState, ListingStatus};
 
 pub const RESOLVE_DUE: &str = "resolve_due";
 pub const AWAIT_RESOLUTION: &str = "await_resolution";
@@ -9,7 +9,7 @@ pub const AWAITING_DELIVERY: &str = "awaiting_delivery";
 pub const ACT_AS_PROVIDER: &str = "act_as_provider";
 pub const REVIEW_AND_CONFIRM: &str = "review_and_confirm";
 pub const LEAVE_FEEDBACK: &str = "leave_feedback";
-pub const CLAIM_TIMEOUT: &str = "claim_timeout";
+pub const CLAIM: &str = "claim";
 pub const NONE: &str = "none";
 
 /// Who the suggested action is for (used by `watch-listing` `--role` filter).
@@ -21,9 +21,9 @@ pub enum ActionAudience {
 }
 
 /// Audience for a suggested action string.
-pub fn action_audience(_listing: &ServiceListing, action: &str) -> ActionAudience {
+pub fn action_audience(_listing: &ListingState, action: &str) -> ActionAudience {
     match action {
-        ACT_AS_PROVIDER | CLAIM_TIMEOUT => ActionAudience::Provider,
+        ACT_AS_PROVIDER | CLAIM => ActionAudience::Provider,
         REVIEW_AND_CONFIRM | LEAVE_FEEDBACK => ActionAudience::Bidder,
         AWAITING_DELIVERY => ActionAudience::All,
         _ => ActionAudience::All,
@@ -31,16 +31,21 @@ pub fn action_audience(_listing: &ServiceListing, action: &str) -> ActionAudienc
 }
 
 /// `self_key` should be the configured wallet; pass `None` for unscoped (conservative `none` / `awaiting_delivery`).
+/// `winning_bidder` is `SealedBid.bidder` for `listing.winning_bid` (or `None` if unknown).
 pub fn suggested_action(
-    listing: &ServiceListing,
+    listing: &ListingState,
     now: i64,
     self_key: Option<&solana_sdk::pubkey::Pubkey>,
+    winning_bidder: Option<solana_sdk::pubkey::Pubkey>,
 ) -> &'static str {
+    let auction_end = listing
+        .auction_start
+        .saturating_add(listing.auction_duration);
     match listing.status {
         ListingStatus::Active | ListingStatus::AuctionResolving => NONE,
         ListingStatus::Cancelled => NONE,
         ListingStatus::AuctionOpen => {
-            if now >= listing.auction_end {
+            if now >= auction_end {
                 return RESOLVE_DUE;
             }
             if listing.bid_count > 0 {
@@ -50,15 +55,13 @@ pub fn suggested_action(
             }
         }
         ListingStatus::AwaitingDelivery => {
-            let deadline = listing
-                .auction_end
-                .saturating_add(listing.delivery_timeframe);
+            let deadline = auction_end.saturating_add(listing.delivery_timeframe);
             if now > deadline {
                 return match self_key {
-                    Some(pk) if *pk == listing.provider => CLAIM_TIMEOUT,
+                    Some(pk) if *pk == listing.provider => CLAIM,
                     _ => {
                         if self_key.is_none() {
-                            CLAIM_TIMEOUT
+                            CLAIM
                         } else {
                             NONE
                         }
@@ -68,7 +71,7 @@ pub fn suggested_action(
             match self_key {
                 None => AWAITING_DELIVERY,
                 Some(pk) => {
-                    if Some(*pk) == listing.winner {
+                    if Some(*pk) == winning_bidder {
                         REVIEW_AND_CONFIRM
                     } else if *pk == listing.provider {
                         ACT_AS_PROVIDER
@@ -79,7 +82,7 @@ pub fn suggested_action(
             }
         }
         ListingStatus::Completed => match self_key {
-            Some(pk) if Some(*pk) == listing.winner => LEAVE_FEEDBACK,
+            Some(pk) if Some(*pk) == winning_bidder => LEAVE_FEEDBACK,
             _ => NONE,
         },
     }
@@ -90,23 +93,25 @@ mod tests {
     use super::*;
     use solana_sdk::pubkey::Pubkey;
 
-    fn sample_listing(status: ListingStatus, auction_end: i64, bid_count: u16) -> ServiceListing {
+    fn sample_listing(
+        status: ListingStatus,
+        auction_start: i64,
+        auction_duration: i64,
+        bid_count: u16,
+    ) -> ListingState {
         let p = Pubkey::new_unique();
-        ServiceListing {
+        ListingState {
             listing_id: 0,
+            mint: Pubkey::default(),
             provider: p,
             title: String::new(),
             description: String::new(),
             category: String::new(),
             min_bid: 1_000_000,
-            auction_duration: 3600,
+            auction_duration,
             delivery_timeframe: 7 * 24 * 3600,
-            auction_start: 0,
-            auction_end,
+            auction_start,
             status,
-            winner: None,
-            winning_bid: None,
-            winning_price: 0,
             bid_count,
             bump: 255,
         }
@@ -114,27 +119,25 @@ mod tests {
 
     #[test]
     fn auction_open_time_rules() {
-        let l = sample_listing(ListingStatus::AuctionOpen, 100, 1);
-        assert_eq!(suggested_action(&l, 100, None), RESOLVE_DUE);
-        assert_eq!(suggested_action(&l, 99, None), AWAIT_RESOLUTION);
+        let l = sample_listing(ListingStatus::AuctionOpen, 0, 100, 1);
+        let b = Pubkey::new_unique();
+        assert_eq!(suggested_action(&l, 100, None, Some(b)), RESOLVE_DUE);
+        assert_eq!(suggested_action(&l, 99, None, Some(b)), AWAIT_RESOLUTION);
     }
 
     #[test]
     fn awaiting_delivery_role_split() {
         let p = Pubkey::new_unique();
         let b = Pubkey::new_unique();
-        let l = ServiceListing {
-            winner: Some(b),
-            winning_bid: None,
-            status: ListingStatus::AwaitingDelivery,
-            auction_end: 0,
-            delivery_timeframe: 10_000,
-            ..sample_listing(ListingStatus::AwaitingDelivery, 0, 1)
-        };
-        // provider field must be p
-        let mut l = l;
-        l.provider = p;
-        assert_eq!(suggested_action(&l, 100, Some(&b)), REVIEW_AND_CONFIRM);
-        assert_eq!(suggested_action(&l, 100, Some(&p)), ACT_AS_PROVIDER);
+        let l = sample_listing(ListingStatus::AwaitingDelivery, 0, 0, 1);
+        let l = ListingState { provider: p, ..l };
+        assert_eq!(
+            suggested_action(&l, 100, Some(&b), Some(b)),
+            REVIEW_AND_CONFIRM
+        );
+        assert_eq!(
+            suggested_action(&l, 100, Some(&p), Some(b)),
+            ACT_AS_PROVIDER
+        );
     }
 }

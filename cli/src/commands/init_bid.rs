@@ -8,8 +8,8 @@ use solana_sdk::transaction::Transaction;
 
 use crate::utils;
 
-/// Default = [`marketplace::state::BidDetailsPayload::min_ephemeral_data_len`].
-const DEFAULT_EPHEMERAL_DATA_LEN: u32 = marketplace::state::BidDetailsPayload::min_ephemeral_data_len();
+/// Default = [`marketplace::state::BidDetails::min_ephemeral_data_len`].
+const DEFAULT_EPHEMERAL_DATA_LEN: u32 = marketplace::state::BidDetails::min_ephemeral_data_len();
 
 #[derive(Args)]
 pub struct InitBidArgs {
@@ -37,14 +37,12 @@ pub async fn execute(args: InitBidArgs) -> anyhow::Result<()> {
     let permission_program_id: Pubkey = "ACLseoPoyC3cBqoUtkbjZ4aDrkurZW86v19pXz2XQnp1"
         .parse()
         .unwrap();
-    let (permission_pda, _) = Pubkey::find_program_address(
-        &[b"permission:", bid_pda.as_ref()],
-        &permission_program_id,
-    );
+    let (permission_pda, _) =
+        Pubkey::find_program_address(&[b"permission:", bid_pda.as_ref()], &permission_program_id);
 
     let accounts = marketplace::accounts::InitBid {
         bid: bid_pda,
-        permission: permission_pda,
+        bid_permission: permission_pda,
         permission_program: permission_program_id,
         bidder,
         system_program: solana_sdk::system_program::id(),
@@ -61,17 +59,21 @@ pub async fn execute(args: InitBidArgs) -> anyhow::Result<()> {
     };
 
     let recent_blockhash = client.get_latest_blockhash()?;
-    let tx = Transaction::new_signed_with_payer(&[ix], Some(&bidder), &[&keypair], recent_blockhash);
+    let tx =
+        Transaction::new_signed_with_payer(&[ix], Some(&bidder), &[&keypair], recent_blockhash);
 
     let sig = client.send_and_confirm_transaction(&tx)?;
     let prefund = rent(args.ephemeral_data_len);
     println!("Bid account initialized!");
     println!("  Nonce: {}", args.nonce);
-    println!("  Ephemeral data len: {} (prefunded {} lamports to bid PDA for ER rent)", args.ephemeral_data_len, prefund);
+    println!(
+        "  Ephemeral data len: {} (prefunded {} lamports to bid PDA for ER rent)",
+        args.ephemeral_data_len, prefund
+    );
     println!("  Bid PDA: {}", bid_pda);
     println!("  Permission: {}", permission_pda);
     println!("  Signature: {}", sig);
-    println!("\nThis bid is ready to be delegated to the TEE, then activated with `place-bid`.");
+    println!("\nUse `place-bid` to activate this bid on the listing (public Solana). Optional: delegate accounts via the program `delegate` instruction for ER workflows.");
 
     Ok(())
 }

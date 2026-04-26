@@ -9,8 +9,7 @@ fn integration_enabled() -> bool {
 }
 
 fn tee_url() -> String {
-    std::env::var("TEE_RPC_URL")
-        .unwrap_or_else(|_| "https://devnet-tee.magicblock.app".to_string())
+    std::env::var("TEE_RPC_URL").unwrap_or_else(|_| "https://devnet-tee.magicblock.app".to_string())
 }
 
 #[ignore = "set TEE_INTEGRATION=1 and run: cargo test --manifest-path cli/Cargo.toml tee_smoke -- --ignored"]
@@ -32,7 +31,7 @@ fn tee_rpc_answers_version() {
 /// Guard that program id in integration harness matches the on-chain program (compile-time + sanity).
 #[test]
 fn integration_harness_program_id_parses() {
-    use agents_marketplace_cli::integration_harness;
+    use actions_auction_cli::integration_harness;
     let _ = solana_sdk::pubkey::Pubkey::from_str(integration_harness::PROGRAM_ID)
         .expect("PROGRAM_ID must parse");
 }

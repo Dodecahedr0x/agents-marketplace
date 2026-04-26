@@ -2,18 +2,24 @@ use anchor_lang::prelude::*;
 
 use crate::{
     errors::MarketplaceError,
-    state::{ListingStatus, ProviderProfile, SealedBid, ServiceListing},
+    state::{ListingAuctionPrivate, ListingState, ListingStatus, ProviderProfile, SealedBid},
 };
 
 #[derive(Accounts)]
 pub struct LeaveFeedback<'info> {
     #[account(
-        seeds = [ServiceListing::SEED, &listing.listing_id.to_le_bytes()],
+        seeds = [ListingState::SEED, &listing.listing_id.to_le_bytes()],
         bump = listing.bump,
         constraint = listing.status == ListingStatus::Completed @ MarketplaceError::InvalidListingStatus,
-        constraint = listing.winning_bid == Some(bid.key()) @ MarketplaceError::UnauthorizedWinner,
     )]
-    pub listing: Account<'info, ServiceListing>,
+    pub listing: Account<'info, ListingState>,
+    #[account(
+        seeds = [ListingAuctionPrivate::SEED, &listing.listing_id.to_le_bytes()],
+        bump = auction_private.bump,
+        constraint = auction_private.listing_id == listing.listing_id,
+        constraint = auction_private.winning_bid == Some(bid.key()) @ MarketplaceError::UnauthorizedWinner,
+    )]
+    pub auction_private: Account<'info, ListingAuctionPrivate>,
     #[account(
         mut,
         seeds = [ProviderProfile::SEED, listing.provider.as_ref()],

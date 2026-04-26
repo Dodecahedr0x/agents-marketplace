@@ -1,10 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
-
-/** Matches demo placeholder `auctionEnd` values (see app/page.tsx). */
-const DEMO_AUCTION_END_MIN = 2_000_000_000;
+import { useEffect, useMemo, useState } from "react";
+import { AuctionTimeProgress } from "~/components/AuctionTimeProgress";
+import { ListingStateActions } from "~/components/ListingStateActions";
+import {
+  deriveListingDisplay,
+  getListingStateTransitionLine,
+} from "~/lib/listingStateTime";
 
 interface ListingCardProps {
   listingId: number;
@@ -15,7 +18,12 @@ interface ListingCardProps {
   status: string;
   bidCount: number;
   provider: string;
-  auctionEnd?: number;
+  mint: string;
+  auctionStart: number;
+  auctionEnd: number;
+  deliveryTimeframeSec: number;
+  /** Refetch listings after a successful on-chain state update */
+  onChainUpdate?: () => void;
 }
 
 export function ListingCard({
@@ -27,17 +35,12 @@ export function ListingCard({
   status,
   bidCount,
   provider,
+  mint,
+  auctionStart,
   auctionEnd,
+  deliveryTimeframeSec,
+  onChainUpdate,
 }: ListingCardProps) {
-  const statusColors: Record<string, string> = {
-    Active: "badge-status-active",
-    AuctionOpen: "badge-status-auction",
-    AuctionResolving: "badge-status-resolving",
-    AwaitingDelivery: "badge-status-awaiting",
-    Completed: "badge-status-completed",
-    Cancelled: "badge-status-cancelled",
-  };
-
   const [nowSec, setNowSec] = useState<number | null>(null);
 
   useEffect(() => {
@@ -52,29 +55,55 @@ export function ListingCard({
     };
   }, []);
 
-  const showLive =
-    status === "AuctionOpen" &&
-    auctionEnd != null &&
-    (nowSec === null
-      ? auctionEnd >= DEMO_AUCTION_END_MIN
-      : nowSec < auctionEnd);
+  const timeInput = useMemo(
+    () => ({ status, auctionStart, auctionEnd, deliveryTimeframeSec }),
+    [status, auctionStart, auctionEnd, deliveryTimeframeSec],
+  );
+
+  const { displayLabel, badgeClass, phase } = useMemo(() => {
+    const t = nowSec ?? auctionStart;
+    return deriveListingDisplay(timeInput, t);
+  }, [timeInput, nowSec, auctionStart]);
+
+  const stateLine = useMemo(() => {
+    const t = nowSec ?? auctionStart;
+    return getListingStateTransitionLine(timeInput, t);
+  }, [timeInput, nowSec, auctionStart]);
+
+  const showAuctionProgress = phase === "bidding";
+  const showLive = nowSec != null && showAuctionProgress;
+  const progressNowSec = nowSec ?? auctionStart;
 
   return (
-    <Link href={`/listing/${listingId}`} className="card group block">
+    <article className="card group flex flex-col h-full">
+      <Link href={`/listing/${listingId}`} className="block min-w-0 flex-1">
       <div className="flex items-start justify-between mb-3">
         <span className="text-xs font-mono text-gray-500">#{listingId}</span>
         <span
-          className={`text-xs px-2 py-0.5 rounded-full border ${
-            statusColors[status] ?? "bg-gray-800/50 text-gray-400 border-gray-700"
-          }`}
+          className={`text-xs px-2 py-0.5 rounded-full border ${badgeClass}`}
         >
-          {status}
+          {displayLabel}
         </span>
       </div>
       <h3 className="text-lg font-semibold text-gray-100 group-hover:text-primary-400 transition-colors mb-1">
         {title}
       </h3>
       <p className="text-sm text-gray-400 mb-4 line-clamp-2">{description}</p>
+      {showAuctionProgress ? (
+        <div className="mb-3">
+          <AuctionTimeProgress
+            auctionStart={auctionStart}
+            auctionEnd={auctionEnd}
+            nowSec={progressNowSec}
+          />
+        </div>
+      ) : stateLine ? (
+        <div className="mb-3 text-xs leading-relaxed">
+          <span className="text-gray-500">{stateLine.label}</span>
+          <span className="text-gray-400"> — </span>
+          <span className="text-gray-300 tabular-nums">{stateLine.detail}</span>
+        </div>
+      ) : null}
       <div className="flex items-center justify-between text-sm">
         <div className="flex items-center gap-3">
           <span className="text-gray-500">{category}</span>
@@ -94,6 +123,19 @@ export function ListingCard({
       <div className="mt-2 text-xs text-gray-600 font-mono truncate">
         Provider: {provider}
       </div>
-    </Link>
+      </Link>
+      <ListingStateActions
+        listingId={listingId}
+        status={status}
+        provider={provider}
+        mint={mint}
+        auctionStart={auctionStart}
+        auctionEnd={auctionEnd}
+        deliveryTimeframeSec={deliveryTimeframeSec}
+        onSuccess={onChainUpdate}
+        compact
+        className="mt-3 pt-3 border-t border-gray-800/80"
+      />
+    </article>
   );
 }

@@ -1,3 +1,4 @@
+use anchor_lang::AccountDeserialize;
 use anyhow::{Context, Result};
 use solana_client::rpc_client::RpcClient;
 use solana_sdk::commitment_config::CommitmentConfig;
@@ -8,7 +9,7 @@ use std::path::PathBuf;
 use std::str::FromStr;
 
 /// Must match `declare_id!` in `programs/marketplace` and `[programs.devnet]` in `Anchor.toml`.
-pub const PROGRAM_ID: &str = "59t7J7LuWxUd1unwkFvGZ7A13bxeFoGKLdpZJujXJARK";
+pub const PROGRAM_ID: &str = "mktPTwEAGZTU4Saaz73gQr88XAdrMkDQebJA7xYMv4y";
 
 #[derive(serde::Serialize, serde::Deserialize, Debug, Clone)]
 pub struct CliConfig {
@@ -39,7 +40,7 @@ fn shellexpand(path: &str) -> String {
 pub fn config_path() -> PathBuf {
     dirs::config_dir()
         .unwrap_or_else(|| PathBuf::from("."))
-        .join("agents-marketplace")
+        .join("actions-auction")
         .join("config.toml")
 }
 
@@ -76,8 +77,8 @@ pub fn get_rpc_client(config: &CliConfig) -> RpcClient {
     RpcClient::new_with_commitment(&config.rpc_url, CommitmentConfig::confirmed())
 }
 
-/// Base URL for MagicBlock Private Ephemeral Rollup (TEE) JSON-RPC. Used for
-/// `place_bid` and `resolve_auction` (blockhash + send must match the rollup).
+/// Base URL for MagicBlock TEE/rollup JSON-RPC. Used for instructions that
+/// execute on the Private Ephemeral Rollup (e.g. `set_details` with bid details PDA).
 pub fn tee_rpc_url_for_config(config: &CliConfig) -> &str {
     config
         .tee_rpc_url
@@ -86,9 +87,27 @@ pub fn tee_rpc_url_for_config(config: &CliConfig) -> &str {
 }
 
 pub fn get_tee_rpc_client(config: &CliConfig) -> RpcClient {
-    RpcClient::new_with_commitment(tee_rpc_url_for_config(config), CommitmentConfig::confirmed())
+    RpcClient::new_with_commitment(
+        tee_rpc_url_for_config(config),
+        CommitmentConfig::confirmed(),
+    )
 }
 
 pub fn program_id() -> Pubkey {
     Pubkey::from_str(PROGRAM_ID).unwrap()
+}
+
+/// When the listing auction ends: `auction_start + auction_duration`.
+pub fn listing_auction_end(l: &marketplace::state::ListingState) -> i64 {
+    l.auction_start.saturating_add(l.auction_duration)
+}
+
+/// `SealedBid.bidder` for the account at `winning_bid` PDA, if the account exists.
+pub fn fetch_winning_bidder(
+    client: &RpcClient,
+    winning_bid: &Pubkey,
+) -> anyhow::Result<solana_sdk::pubkey::Pubkey> {
+    let data = client.get_account_data(winning_bid)?;
+    let bid: marketplace::state::SealedBid = AccountDeserialize::try_deserialize(&mut &data[..])?;
+    Ok(bid.bidder)
 }

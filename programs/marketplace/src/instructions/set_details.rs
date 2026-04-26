@@ -2,7 +2,7 @@ use anchor_lang::prelude::*;
 use ephemeral_rollups_sdk::anchor::ephemeral_accounts;
 
 use crate::errors::MarketplaceError;
-use crate::state::{BidDetails, ListingStatus, MarketplaceConfig, SealedBid, ServiceListing};
+use crate::state::{BidDetails, ListingState, ListingStatus, MarketplaceConfig, SealedBid};
 
 #[ephemeral_accounts]
 #[derive(Accounts)]
@@ -13,13 +13,13 @@ pub struct SetDetails<'info> {
     )]
     pub marketplace: Account<'info, MarketplaceConfig>,
     #[account(
-        seeds = [ServiceListing::SEED, &listing.listing_id.to_le_bytes()],
+        seeds = [ListingState::SEED, &listing.listing_id.to_le_bytes()],
         bump = listing.bump,
-        constraint = (listing.status == ListingStatus::AuctionOpen && signer.key() == bid.bidder) 
+        constraint = (listing.status == ListingStatus::AuctionOpen && signer.key() == bid.bidder)
             || (listing.status == ListingStatus::AwaitingDelivery && signer.key() == listing.provider && bid.listing_id == Some(listing.listing_id))
             @ MarketplaceError::InvalidListingStatus,
     )]
-    pub listing: Account<'info, ServiceListing>,
+    pub listing: Account<'info, ListingState>,
     #[account(
         mut,
         sponsor,
@@ -72,7 +72,8 @@ pub fn set_details(
         }
         bid_details
     };
-    let new_data_len = (8 + 4 + new_data.bidder_need.len() + 4 + new_data.provider_output.len()) as u32;
+    let new_data_len =
+        (8 + 4 + new_data.bidder_need.len() + 4 + new_data.provider_output.len()) as u32;
 
     ctx.accounts
         .init_if_needed_ephemeral_bid_details(new_data_len)?;

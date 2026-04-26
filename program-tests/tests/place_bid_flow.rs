@@ -25,9 +25,7 @@ fn place_bid_links_listing_and_moves_usdc_to_escrow() {
 
     let usdc_mint = create_usdc_mint(&mut svm, &payer);
     init_marketplace_ix(&mut svm, &payer, 250).unwrap();
-    create_profile_ix(&mut svm, &payer).unwrap();
 
-    let (profile_pda, _) = provider_pda(&payer.pubkey());
     let (listing_pda, _) = listing_pda(0);
     let escrow_vault = get_associated_token_address_with_program_id(
         &listing_pda,
@@ -39,7 +37,6 @@ fn place_bid_links_listing_and_moves_usdc_to_escrow() {
     create_listing_ix(
         &mut svm,
         &payer,
-        profile_pda,
         usdc_mint,
         0,
         marketplace::instructions::CreateListingArgs {
@@ -95,10 +92,12 @@ fn place_bid_links_listing_and_moves_usdc_to_escrow() {
     assert_eq!(escrow.amount, bid_amount);
 
     let listing_acc = svm.get_account(&listing_pda).unwrap();
-    let listing = decode_listing(&listing_acc.data);
+    let listing = decode_listing_state(&listing_acc.data);
     assert_eq!(listing.bid_count, 1);
-    assert_eq!(listing.winning_bid, Some(to_program_pubkey(bid_pk)));
-    assert_eq!(listing.winning_price, bid_amount);
+    let (ap_pda, _) = listing_auction_private_pda(0);
+    let ap = decode_listing_auction_private(&svm.get_account(&ap_pda).unwrap().data);
+    assert_eq!(ap.winning_bid, Some(to_program_pubkey(bid_pk)));
+    assert_eq!(ap.winning_price, bid_amount);
 }
 
 #[test]
@@ -120,13 +119,10 @@ fn place_bid_fails_after_auction_end() {
     set_unix_timestamp(&mut svm, 1_800_000_000);
     let usdc_mint = create_usdc_mint(&mut svm, &payer);
     init_marketplace_ix(&mut svm, &payer, 250).unwrap();
-    create_profile_ix(&mut svm, &payer).unwrap();
-    let (profile_pda, _) = provider_pda(&payer.pubkey());
     let (listing_pda, _) = listing_pda(0);
     create_listing_ix(
         &mut svm,
         &payer,
-        profile_pda,
         usdc_mint,
         0,
         marketplace::instructions::CreateListingArgs {
@@ -156,7 +152,7 @@ fn place_bid_fails_after_auction_end() {
     );
     mint_to_account(&mut svm, &payer, &usdc_mint, &bidder_ta, 50_000_000);
 
-    let listing = decode_listing(&svm.get_account(&listing_pda).unwrap().data);
+    let listing = decode_listing_state(&svm.get_account(&listing_pda).unwrap().data);
     set_unix_timestamp(
         &mut svm,
         listing.auction_start + listing.auction_duration + 1,

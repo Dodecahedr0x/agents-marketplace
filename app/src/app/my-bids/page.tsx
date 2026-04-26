@@ -1,57 +1,56 @@
 "use client";
 
 import Link from "next/link";
-import { useWallet } from "@solana/wallet-adapter-react";
+import { useConnection, useWallet } from "@solana/wallet-adapter-react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Navbar } from "~/components/Navbar";
-
-const DEMO_END_FUTURE_A = 2_100_000_000 + 7200;
-const DEMO_END_FUTURE_B = 2_100_000_000 + 3600;
-const DEMO_END_PAST_A = 2_080_000_000;
-const DEMO_END_PAST_B = 2_085_000_000;
-
-const PLACEHOLDER_BIDS = [
-  {
-    listingId: 1,
-    title: "GPT-4 Trading Bot Setup",
-    amount: 65_000_000,
-    status: "active",
-    auctionEnd: DEMO_END_FUTURE_A,
-  },
-  {
-    listingId: 5,
-    title: "AI Agent Orchestration Pipeline",
-    amount: 350_000_000,
-    status: "active",
-    auctionEnd: DEMO_END_FUTURE_B,
-  },
-  {
-    listingId: 4,
-    title: "NFT Collection Smart Contract",
-    amount: 90_000_000,
-    status: "won",
-    auctionEnd: DEMO_END_PAST_A,
-  },
-  {
-    listingId: 2,
-    title: "Anchor Program Audit",
-    amount: 220_000_000,
-    status: "lost",
-    auctionEnd: DEMO_END_PAST_B,
-  },
-];
+import { fetchMyBidRows, type BidRow } from "~/lib/myBids";
 
 export default function MyBidsPage() {
-  const { connected } = useWallet();
+  const { connection } = useConnection();
+  const { connected, publicKey } = useWallet();
+  const [rows, setRows] = useState<BidRow[]>([]);
+  const [loadState, setLoadState] = useState<"loading" | "ok" | "error">(
+    "loading",
+  );
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [refetchId, setRefetchId] = useState(0);
 
-  const activeBids = PLACEHOLDER_BIDS.filter((b) => b.status === "active");
-  const wonBids = PLACEHOLDER_BIDS.filter((b) => b.status === "won");
-  const lostBids = PLACEHOLDER_BIDS.filter((b) => b.status === "lost");
+  const load = useCallback(async () => {
+    if (!publicKey) return;
+    setLoadState("loading");
+    setLoadError(null);
+    try {
+      setRows(await fetchMyBidRows({ connection, bidder: publicKey }));
+      setLoadState("ok");
+    } catch (e) {
+      setRows([]);
+      setLoadState("error");
+      setLoadError(e instanceof Error ? e.message : "Failed to load bids");
+    }
+  }, [connection, publicKey]);
+
+  useEffect(() => {
+    if (!connected || !publicKey) return;
+    queueMicrotask(() => {
+      void load();
+    });
+  }, [connected, publicKey, load, refetchId]);
+
+  const { activeBids, wonBids, lostBids, refundedBids } = useMemo(() => {
+    const activeBids = rows.filter((b) => b.status === "active");
+    const wonBids = rows.filter((b) => b.status === "won");
+    const lostBids = rows.filter((b) => b.status === "lost");
+    const refundedBids = rows.filter((b) => b.status === "refunded");
+    return { activeBids, wonBids, lostBids, refundedBids };
+  }, [rows]);
 
   const statusBadge = (status: string) => {
     const styles: Record<string, string> = {
       active: "badge-bid-active",
       won: "badge-bid-won",
       lost: "badge-bid-lost",
+      refunded: "badge-bid-lost",
     };
     return `text-xs px-2 py-0.5 rounded-full border ${styles[status] ?? ""}`;
   };
@@ -72,11 +71,31 @@ export default function MyBidsPage() {
               Connect your wallet to view your bids
             </p>
           </div>
-        ) : PLACEHOLDER_BIDS.length === 0 ? (
+        ) : loadState === "loading" ? (
+          <div className="card text-center py-16 text-gray-500">
+            Loading your bids…
+          </div>
+        ) : loadState === "error" ? (
+          <div className="card text-center py-16 space-y-3">
+            <p className="text-gray-400">Couldn’t load bids</p>
+            {loadError ? (
+              <p className="text-gray-600 text-sm font-mono break-all max-w-lg mx-auto">
+                {loadError}
+              </p>
+            ) : null}
+            <button
+              type="button"
+              className="btn-secondary"
+              onClick={() => setRefetchId((n) => n + 1)}
+            >
+              Retry
+            </button>
+          </div>
+        ) : rows.length === 0 ? (
           <div className="card text-center py-16">
             <p className="text-gray-400 text-lg mb-2">No bids yet</p>
             <p className="text-gray-500 text-sm mb-6">
-              Browse listings and place your first sealed bid
+              Browse listings and place a sealed bid
             </p>
             <Link href="/" className="btn-primary">
               Browse Listings
@@ -105,6 +124,13 @@ export default function MyBidsPage() {
                 badge={statusBadge}
               />
             )}
+            {refundedBids.length > 0 && (
+              <BidSection
+                title="Refunded / closed"
+                bids={refundedBids}
+                badge={statusBadge}
+              />
+            )}
           </div>
         )}
       </div>
@@ -118,7 +144,7 @@ function BidSection({
   badge,
 }: {
   title: string;
-  bids: typeof PLACEHOLDER_BIDS;
+  bids: BidRow[];
   badge: (status: string) => string;
 }) {
   return (
@@ -129,7 +155,7 @@ function BidSection({
       <div className="space-y-3">
         {bids.map((bid) => (
           <Link
-            key={bid.listingId}
+            key={bid.bidPubkey}
             href={`/listing/${bid.listingId}`}
             className="card flex items-center justify-between block"
           >

@@ -1,5 +1,5 @@
 use crate::errors::MarketplaceError;
-use crate::state::{ListingStatus, MarketplaceConfig, ServiceListing};
+use crate::state::{ListingState, ListingStatus, MarketplaceConfig};
 use anchor_lang::prelude::*;
 
 #[derive(Accounts)]
@@ -11,12 +11,12 @@ pub struct StartAuction<'info> {
     pub marketplace: Account<'info, MarketplaceConfig>,
     #[account(
         mut,
-        seeds = [ServiceListing::SEED, &listing.listing_id.to_le_bytes()],
+        seeds = [ListingState::SEED, &listing.listing_id.to_le_bytes()],
         bump = listing.bump,
         constraint = listing.status == ListingStatus::Active @ MarketplaceError::InvalidListingStatus,
         constraint = Clock::get()?.unix_timestamp >= listing.auction_start @ MarketplaceError::AuctionNotStarted,
     )]
-    pub listing: Account<'info, ServiceListing>,
+    pub listing: Account<'info, ListingState>,
     pub system_program: Program<'info, System>,
 }
 

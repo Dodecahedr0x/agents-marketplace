@@ -1,21 +1,25 @@
 import { useState } from "react";
+import { TransactionErrorMessage } from "./TransactionErrorMessage";
 
 interface FeedbackFormProps {
-  onSubmit: (score: number, comment: string) => Promise<void>;
+  onSubmit: (score: number) => Promise<void>;
 }
 
 export function FeedbackForm({ onSubmit }: FeedbackFormProps) {
   const [score, setScore] = useState(0);
   const [hoverScore, setHoverScore] = useState(0);
-  const [comment, setComment] = useState("");
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (score === 0) return;
+    setError("");
     setLoading(true);
     try {
-      await onSubmit(score, comment);
+      await onSubmit(score);
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : "Failed to submit feedback");
     } finally {
       setLoading(false);
     }
@@ -47,18 +51,10 @@ export function FeedbackForm({ onSubmit }: FeedbackFormProps) {
           ))}
         </div>
       </div>
-      <div>
-        <label className="block text-sm text-gray-400 mb-1">
-          Comment (optional)
-        </label>
-        <textarea
-          value={comment}
-          onChange={(e) => setComment(e.target.value)}
-          rows={3}
-          className="input w-full resize-none"
-          placeholder="How was the service?"
-        />
-      </div>
+      <p className="text-xs text-gray-500">
+        Rating is stored on-chain; the program does not record text comments.
+      </p>
+      {error && <TransactionErrorMessage message={error} />}
       <button
         type="submit"
         disabled={loading || score === 0}
